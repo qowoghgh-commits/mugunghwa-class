@@ -6,8 +6,8 @@ const C = MG.C;
 const show = (id, on) => { $(id).hidden = !on; };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const OVERLAYS = ['join', 'wait', 'result', 'gone'];
-function showOnly(id) { OVERLAYS.forEach((k) => show(k, k === id)); const inGame = id === 'hud'; show('hud', inGame); show('touchzone', inGame && isTouch); syncJoy(); }
-// touch only: a faint joystick waits at the bottom left until a finger lands
+function showOnly(id) { OVERLAYS.forEach((k) => show(k, k === id)); const inGame = id === 'hud'; show('hud', inGame); show('touchzone', inGame); syncJoy(); }
+// a faint joystick waits at the bottom left; a finger or the mouse can push it
 function syncJoy() { joyEl.hidden = zone.hidden; if (!joy.active) { joyEl.style.left = joyEl.style.top = ''; joyEl.classList.remove('on'); } }
 
 let code = null, roomRef = null, room = null, players = {}, posData = {}, itemsData = {};
@@ -91,7 +91,7 @@ function enterWait(late) { phase = 'wait'; MG.intro = false; MG.q.measure = fals
 function renderWait(late) {
   $('wTitle').textContent = late ? '지금 판이 끝나면 같이 해요' : '선생님이 시작하기를 기다려요';
   const list = Object.values(players).filter((p) => p && p.name && !p.kicked);
-  $('wSub').textContent = '지금 들어온 친구들 ' + list.length + '명' + (room && room.settings ? ' · 맵: ' + MG.MAPS[room.settings.map].name : '');
+  $('wSub').textContent = '지금 들어온 친구들 ' + list.length + '명' + (room && room.settings ? ' · 맵: ' + MG.MAPS[room.settings.map].name + ' · 난이도: ' + ({ easy: '쉬움', hard: '어려움' }[room.settings.level] || '보통') : '');
   const mine = players[NET.uid];
   if (mine) {
     const l = MG.lookOf(mine); $('meImg').src = MG.portrait(mine); $('meName').textContent = mine.name; $('lkHair').textContent = MG.HAIR_NAMES[l.hair]; $('lkOutfit').textContent = MG.OUTFIT_NAMES[l.outfit];
@@ -104,14 +104,14 @@ function renderWait(late) {
 function startLocalRound() {
   const r = room, mine = players[NET.uid];
   myRound = r.round;
-  MG.buildMap(r.settings.map); MG.placeCourse(r.seed, r.settings.items); MG.clearFx();
+  MG.buildMap(r.settings.map); MG.placeCourse(r.seed, r.settings.items); MG.hazards.set(r.settings.items ? r.settings.level || 'normal' : 'easy', r.seed); MG.clearFx();
   const sp = MG.slotPos(mine.slot);
   if (!me || me.lookKey !== MG.lookKey(mine)) {
     const kid = MG.makeKid(mine, '나', true); if (me) { MG.removeKid(me.kid); me.kid = kid; } else me = MG.newEntity(kid, sp.x, sp.z);
     me.lookKey = MG.lookKey(mine); marker = MG.addMarker(kid);
   }
   Object.assign(me, { x: sp.x, z: sp.z, vx: 0, vz: 0, state: 'play', sit: 0, pose: 'none', poseT: 9, tumble: null, landedAt: null, shield: false, frozen: false,
-    frozenUntil: null, safeCycle: -1, speedT: 0, slowT: 0, reverseT: 0, watchPose: null, nearMiss: false, why: null, passTime: null });
+    frozenUntil: null, safeCycle: -1, speedT: 0, slowT: 0, reverseT: 0, watchPose: null, nearMiss: false, why: null, passTime: null, knock: null, hitWait: 0, wet: false, mission: null }); MG.songExtras({}); dl.mad = false;
   me.kid.root.rotation.y = 0; MG.intro = NET.now() < r.startAt;
   score = 0; poseWins = 0; tumbles = 0; itemsTaken = 0; lastPose = null;
   dl.state = 'idle'; dl.lit = 0; dl.cycle = 0; dl.yaw = 0; MG.setDoll(0, false); MG.renderSong(0);
@@ -122,11 +122,18 @@ function startLocalRound() {
   phase = 'countdown'; showOnly('hud'); show('countdown', true); lastCount = -1;
   updateStats(); writePos(true);
 }
+// until the first step, keep saying how to move
+let moved = false, hintT = 0;
+function moveHint(dt) {
+  if (moved || me.state !== 'play') return;
+  hintT -= dt; if (hintT > 0) return; hintT = 3;
+  MG.toast(isTouch ? '왼쪽 아래 동그라미를 위로 밀어요!' : 'W 키나 ↑ 키를 꾹 눌러요!', 2.7);
+}
 let lastCount = -1;
 function updateCountdown() {
   const left = (room.startAt - NET.now()) / 1000, n = Math.ceil(left - 0.2);
   if (n !== lastCount) { lastCount = n; $('countdown').textContent = n > 0 ? n : '시작!'; MG.sfx.count(n <= 0); }
-  if (left <= 0) { show('countdown', false); phase = 'play'; MG.intro = false; MG.toast(isTouch ? '왼쪽을 밀어서 앞으로!' : 'W 키를 눌러 앞으로!', 3); }
+  if (left <= 0) { show('countdown', false); phase = 'play'; MG.intro = false; moved = false; hintT = 0; }
 }
 function writeMe(extra) { if (roomRef) roomRef.child('players/' + NET.uid).update(Object.assign({ state: me.state, score }, extra || {})); }
 function eliminate(why) {
@@ -161,7 +168,7 @@ function endLocalRound() {
   MG.intro = false; show('countdown', false);
   if (me && me.state === 'play') { me.state = 'out'; me.why = 'time'; writeMe({ why: 'time' }); }
   phase = 'done'; MG.q.measure = false;
-  MG.signal(null); $('vignette').classList.remove('on');
+  MG.signal(null); MG.songExtras({}); $('vignette').classList.remove('on');
   const r = myRound; setTimeout(() => { if (phase === 'done' && myRound === r) showResult(); }, 1500);
 }
 function showResult() {
@@ -186,21 +193,26 @@ function renderRank() {
 const isFrozen = () => me.frozenUntil != null && dl.cycle < me.frozenUntil;
 function onDoll(d) {
   const st = d.state || 'idle', lit = d.lit || 0, cyc = d.cycle || 0;
-  dl.cycle = cyc;
+  dl.cycle = cyc; dl.g = d.g || C.GRACE;
+  if (d.h != null && Math.abs(MG.hazards.t - d.h) > 0.3) MG.hazards.t = d.h;      // same rhythm as the teacher screen
+  if (d.mad && !dl.mad && st === 'sing') MG.toast('술래가 조급해졌어요! 더 빨라져요', 2.5); dl.mad = !!d.mad;
   if (st !== dl.state) {
-    const prev = dl.state; dl.state = st;
+    const prev = dl.state; dl.state = st; MG.songExtras(d);
+    if (st === 'feint') { dl.feintAt = MG.time; MG.sfx.turn(); }
+    document.querySelectorAll('#actions button[data-pose]').forEach((b) => b.classList.toggle('want', st === 'sing' && b.dataset.pose === d.m));
     if (st === 'turn') { me.nearMiss = me.landedAt != null && MG.time - me.landedAt < 1.0; MG.sfx.turn(); }
+    if (st === 'watch') me.mission = d.m || null;
     if (st === 'watch') { dl.watchSince = MG.time; me.watchPose = (me.state === 'play' && me.pose !== 'none' && !me.tumble && me.poseT >= C.POSE_SWITCH) ? me.pose : null; }
     if (st === 'back' && prev === 'watch') awardPose();
-    MG.renderSong(st === 'watch' ? 10 : st === 'sing' ? lit : 0, st === 'watch');
+    MG.renderSong(st === 'watch' || st === 'turn' || st === 'feint' ? 10 : st === 'sing' ? lit : 0, st === 'watch');
   }
   if (st === 'sing' && lit !== dl.lit) MG.renderSong(lit, false);
   dl.lit = lit;
 }
 function updateDollView(dt) {
   const target = (dl.state === 'turn' || dl.state === 'watch') ? Math.PI : 0;
-  const speed = dl.state === 'turn' ? Math.PI / C.GRACE : Math.PI / 0.45;
-  dl.yaw += clamp(target - dl.yaw, -speed * dt, speed * dt);
+  const speed = dl.state === 'turn' ? Math.PI / dl.g : Math.PI / 0.45;
+  if (dl.state === 'feint') dl.yaw = MG.feintYaw(MG.time - dl.feintAt); else dl.yaw += clamp(target - dl.yaw, -speed * dt, speed * dt);
   MG.setDoll(dl.yaw, dl.state === 'watch');
   const watching = dl.state === 'watch' || dl.state === 'turn';
   MG.signal(phase !== 'play' ? null : watching ? 'stop' : dl.state === 'sing' && me.state === 'play' ? 'go' : null);
@@ -210,6 +222,10 @@ function awardPose() {
   const p = me;
   if (p.state !== 'play' || !p.watchPose || p.pose !== p.watchPose) return;
   const wp = p.watchPose; let pts, label;
+  if (p.mission && wp === p.mission) {
+    p.mission = null; lastPose = wp; score += 30; poseWins++;
+    MG.popup('+30 미션 성공!'); MG.sfx.pass(); updateStats(); writeMe(); return;
+  }
   if (wp === 'land') { pts = 15; label = '착지 포즈 성공!'; if (p.nearMiss) { pts += 10; label = '아슬아슬 착지!'; } }
   else { pts = 10; label = MG.POSES[wp].name + ' 포즈 성공!'; if (wp !== lastPose) { pts += 5; label = '새 포즈! ' + MG.POSES[wp].name; } }
   lastPose = wp; score += pts; poseWins++;
@@ -388,17 +404,19 @@ MG.loop((dt, time) => {
   if (phase === 'countdown') updateCountdown();
   if ((phase === 'play' || phase === 'countdown' || phase === 'done') && me) {
     updateDollView(dt);
+    MG.hazards.paused = phase !== 'play' || dl.state === 'turn' || dl.state === 'watch' || dl.state === 'idle'; MG.hazards.update(dt);
     me.frozen = isFrozen();
     if (phase === 'play' && me.state !== 'out') {
       if (me.tumble) MG.updateTumble(me, dt);
       else if (!me.frozen) {
-        const inp = readInput();
+        const inp = readInput(); if (inp.mag > 0 && !moved) { moved = true; MG.toast('좋아요! 노래가 끝나기 전에 멈춰요', 2); }
         if (me.reverseT > 0) { inp.x = -inp.x; inp.z = -inp.z; }
         if (inp.mag > 0 && me.pose !== 'none') { me.pose = 'none'; me.poseT = 0; }
         MG.moveEntity(me, inp.x, inp.z, inp.mag, inp.run, dt);
       } else { me.vx = me.vz = 0; }
+      if (me.state === 'play') { const hit = MG.hazards.apply(me, dt); if (hit) { MG.popup(hit, true); MG.sfx.bad(); } }
       if (me.state === 'play') {
-        detect(); checkItems();
+        detect(); checkItems(); moveHint(dt);
         if (me.z < C.FINISH_Z) {
           me.state = 'pass'; me.passTime = (NET.now() - room.startAt) / 1000; score += 50;
           MG.sfx.pass(); MG.popup('+50 통과!'); writeMe({ passTime: me.passTime }); updateStats();

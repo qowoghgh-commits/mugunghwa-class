@@ -428,7 +428,7 @@ function tickFps(raw, now) {
 }
 
 // ---------- Movement & animation ----------
-MG.speedMul = (e) => (e.speedT > 0 ? 1.6 : 1) * (e.slowT > 0 ? 0.5 : 1);
+MG.speedMul = (e) => (e.wet ? 0.5 : 1) * (e.speedT > 0 ? 1.6 : 1) * (e.slowT > 0 ? 0.5 : 1);
 MG.moveEntity = function (e, ix, iz, mag, run, dt) {
   const target = mag > 0 ? (run ? C.RUN : C.WALK) * Math.min(1, mag) * MG.speedMul(e) : 0;
   const sp = Math.hypot(e.vx, e.vz), grip = MG.MAP.grip;
@@ -538,6 +538,14 @@ MG.renderSong = function (lit, stop) {
 };
 MG.popup = function (text, bad) { const el = $('popup'); if (!el) return; el.textContent = text; el.classList.toggle('bad', !!bad); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); };
 // 'go' while the song plays, 'stop' while the 술래 turns or looks, null otherwise
+// the chant can be hidden so everyone has to listen; a mission asks for one pose
+MG.songExtras = function (d) {
+  $('song').classList.toggle('hide', !!d.hide && d.state === 'sing');
+  const m = $('mission'), on = d.m && (d.state === 'sing' || d.state === 'turn' || d.state === 'watch'); m.hidden = !on;
+  if (on) m.textContent = d.state === 'sing' ? '미션! ' + MG.POSES[d.m].name + ' 자세로 멈추면 +30점' : '멈춰요! ' + MG.POSES[d.m].name + ' 자세 +30점';
+};
+// a quick twitch that is not a real turn
+MG.feintYaw = (t) => Math.sin(Math.min(1, t / 0.6) * Math.PI) * 0.95;
 MG.signal = function (s) {
   const el = $('alert'), song = $('song');
   if (s) { el.textContent = s === 'go' ? '가요!' : '멈춰요!'; el.classList.toggle('go', s === 'go'); }
@@ -565,11 +573,10 @@ addEventListener('resize', MG.resize);
 MG.time = 0;
 MG.loop = function (update) {
   let last = performance.now();
-  function frame(now) {
-    requestAnimationFrame(frame);
-    const raw = (now - last) / 1000; last = now;
-    const dt = Math.min(0.05, raw); MG.time += dt;
-    tickFps(raw, now);
+  function step(now, draw) {
+    const raw = Math.max(0, (now - last) / 1000); last = now;
+    const dt = Math.min(draw ? 0.05 : 0.12, raw); MG.time += dt;
+    if (draw) tickFps(raw, now);
     update(dt, MG.time);
     if (MG.onTick) MG.onTick(dt, MG.time);
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) { const t = $('toast'); if (t) t.classList.remove('on'); } }
@@ -582,8 +589,14 @@ MG.loop = function (update) {
       a.needsUpdate = true;
     }
     updateFx(dt);
-    renderer.render(scene, camera);
+    if (draw) renderer.render(scene, camera);
   }
+  function frame(now) { requestAnimationFrame(frame); step(now, true); }
+  // a covered tab gets no frames; a small worker keeps the game going there, so the 술래 never stops
+  try {
+    const w = new Worker(URL.createObjectURL(new Blob(["setInterval(function(){postMessage(0)},50)"], { type: "text/javascript" })));
+    w.onmessage = () => { if (document.hidden) step(performance.now(), false); };
+  } catch (e) {}
   MG.applyQuality();
   requestAnimationFrame(frame);
 };

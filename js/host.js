@@ -10,13 +10,12 @@ let code = null, roomRef = null, room = { status: 'lobby' }, players = {}, posDa
 const kids = {};                    // uid -> entity drawn on screen
 MG.fogScale = 1.9;                 // the teacher camera stands further away
 let showNames = true, showAllRanks = false, phase = 'loading', resultsShownFor = 0;
-const doll = { state: 'idle', t: 0, dur: 0, estDur: 0, maxT: 0, yaw: 0, syl: [], si: 0, token: 0, voice: false, spokeEnd: false, parts: [], cycle: 0, beatT: 0, lit: 0, rec: null };
+const doll = { state: 'idle', t: 0, dur: 0, estDur: 0, maxT: 0, yaw: 0, syl: [], si: 0, token: 0, voice: false, spokeEnd: false, parts: [], cycle: 0, beatT: 0, lit: 0, rec: null, plan: { grace: 0.35 }, again: false, mad: false };
 
 // ---------- Voice (device text-to-speech on the teacher computer) ----------
 const speech = { ok: !window.__silentTest && typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined', voice: null,
   lead: 0.1, tail: 0.2, tailLearned: false, sps1: 0.2, spsLearned: false, D: {}, calibrating: false };
 const PART_TEXT = [{ text: '무궁화 꽃이', n: 5 }, { text: '피었습니다', n: 5 }];
-const PATTERNS = [[1.0, 1.0], [0.7, 1.8], [1.4, 1.4], [1.8, 1.0], [0.7, 0.7], [1.0, 1.8]];
 const partKey = (idx, rate) => idx + '@' + rate;
 function speechLen(idx, rate) { const d = speech.D[partKey(idx, rate)]; return d != null ? Math.max(0.2, d - speech.tail) : PART_TEXT[idx].n * speech.sps1 / rate; }
 function learnPart(idx, rate, startAt, endAt, firstWordAt, wordAt) {
@@ -50,11 +49,12 @@ function updateVoiceNote() {
 }
 if (speech.ok) { pickVoice(); try { speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) { speechSynthesis.onvoiceschanged = pickVoice; } } else updateVoiceNote();
 // a recording is used when there is one; without it the device voice steps in
-const recActive = () => settings().voice === 'rec' && !!VOICE.rec && !!MG.audio.ctx && !MG.audio.muted;
-const voiceActive = () => settings().voice !== 'melody' && !(settings().voice === 'rec' && VOICE.rec) && speech.ok && !!speech.voice && !MG.audio.muted;
+const recActive = () => settings().voice === 'rec' && VOICE.any() && !!MG.audio.ctx && !MG.audio.muted;
+const voiceActive = () => settings().voice !== 'melody' && !(settings().voice === 'rec' && VOICE.any()) && speech.ok && !!speech.voice && !MG.audio.muted;
 const stopSpeech = () => { if (doll.rec) { doll.rec.stop(); doll.rec = null; } if (speech.ok) { try { speechSynthesis.cancel(); } catch (e) {} } };
 function speakParts(parts, token) {
   stopSpeech();
+  const say = [];
   parts.forEach((p, idx) => {
     p.startAt = null; p.endAt = null; p.bound = 0; p.wordAt = null; p.firstWordAt = null;
     const u = new SpeechSynthesisUtterance(p.text);
@@ -73,16 +73,17 @@ function speakParts(parts, token) {
       p.endAt = performance.now();
       if (ok && p.startAt != null) learnPart(p.idx, p.rate, p.startAt, p.endAt, p.firstWordAt, p.wordAt);
       if (idx === parts.length - 1) doll.spokeEnd = true;
+      else if (say[idx + 1]) setTimeout(() => { if (doll.token === token) speechSynthesis.speak(say[idx + 1]); }, parts[idx + 1].gap * 1000);
     };
     u.onend = () => finish(true); u.onerror = () => finish(false);
-    speechSynthesis.speak(u);
+    if (idx && p.gap) say[idx] = u; else speechSynthesis.speak(u);      // a long pause: the second half waits its turn
   });
 }
 function voiceLitNow() {
   const now = performance.now(); let lit = 0, off = 0, prevEnd = doll.singStart;
   for (const p of doll.parts) {
     if (p.endAt != null) { lit = off + p.n; prevEnd = p.endAt; off += p.n; continue; }
-    if (p.startAt == null && now - prevEnd > 700) p.startAt = prevEnd + 100;
+    if (p.startAt == null && now - prevEnd > 700 + (p.gap || 0) * 1000) p.startAt = prevEnd + 100;
     if (p.startAt != null) {
       const el = (now - soundStart(p)) / 1000, step = speechLen(p.idx, p.rate) / p.n;
       lit = off + Math.max(el < 0 ? 0 : Math.min(p.n, Math.floor(el / step) + 1), p.bound);
@@ -132,11 +133,11 @@ addEventListener('keydown', (ev) => {
 
 // ---------- Settings ----------
 const val = (name) => document.querySelector('input[name="' + name + '"]:checked').value;
-function settings() { return { map: val('map'), time: +val('time'), items: val('items') === 'on', voice: val('voice'), bgm: val('bgm') === 'on' }; }
+function settings() { return { map: val('map'), time: +val('time'), items: val('items') === 'on', voice: val('voice'), bgm: val('bgm') === 'on', level: val('level') }; }
 function applySettingsToForm(s) {
   if (!s) return;
   const set = (name, v) => { const r = document.querySelector('input[name="' + name + '"][value="' + v + '"]'); if (r) r.checked = true; };
-  set('map', s.map); set('time', s.time); set('items', s.items ? 'on' : 'off'); set('voice', s.voice); set('bgm', s.bgm ? 'on' : 'off');
+  set('map', s.map); set('time', s.time); set('items', s.items ? 'on' : 'off'); set('voice', s.voice); set('bgm', s.bgm ? 'on' : 'off'); set('level', s.level || 'normal');
 }
 document.querySelectorAll('#lobby input[type=radio]').forEach((r) => r.addEventListener('change', () => {
   const s = settings();
@@ -146,17 +147,47 @@ document.querySelectorAll('#lobby input[type=radio]').forEach((r) => r.addEventL
 
 // ---------- Record the chant ----------
 let recTimer = 0, recMeter = null, recPlaying = null;
+const LEVEL_NOTE = { easy: '빠르기만 바뀌고, 멈출 시간이 넉넉해요.', normal: '20초 뒤부터 가끔 속임수와 미션이 나와요.', hard: '속임수가 자주 섞여 나오고, 움직이는 방해물이 많아요.' };
 function syncRec(msg) {
-  const want = settings().voice === 'rec', has = !!VOICE.rec;
+  $('levelNote').textContent = LEVEL_NOTE[settings().level];
+  const want = settings().voice === 'rec', has = VOICE.list.length > 0, full = VOICE.list.length >= VOICE.MAX;
   show('recBox', want); show('voiceNote', settings().voice === 'voice');
   if (!want) return;
-  $('recMsg').textContent = msg || (has ? '녹음한 목소리로 술래가 말해요. 빠르기는 게임이 알아서 바꿔요.' : '버튼을 누르고 "무궁화 꽃이 피었습니다"를 말해 주세요. 녹음은 이 컴퓨터에만 저장돼요.');
-  $('recBtn').textContent = VOICE.recording ? '■ 다 말했어요' : has ? '● 다시 녹음하기' : '● 녹음하기'; $('recBtn').classList.toggle('on', VOICE.recording);
-  show('recPlay', has && !VOICE.recording); show('recDel', has && !VOICE.recording);
+  $('recMsg').textContent = msg || (full ? '목소리 ' + VOICE.MAX + '개가 다 찼어요. 새로 녹음하려면 하나를 지워 주세요.' : has ? '술래가 켜 둔 목소리를 돌아가며 써요. 한 번에 ' + VOICE.SECONDS + '초까지, ' + VOICE.MAX + '명까지 녹음할 수 있어요.' : '버튼을 누르고 "무궁화 꽃이 피었습니다"를 말해 주세요. 한 번에 ' + VOICE.SECONDS + '초까지 녹음돼요. 녹음은 이 컴퓨터에만 저장돼요.');
+  $('recBtn').textContent = VOICE.recording ? '■ 다 말했어요' : has ? '● 새 목소리 녹음' : '● 녹음하기'; $('recBtn').disabled = full && !VOICE.recording; $('recBtn').classList.toggle('on', VOICE.recording);
 }
-async function recStop() {
-  clearTimeout(recTimer); if (recMeter) { recMeter(); recMeter = null; }
-  try { const r = await VOICE.stop(); syncRec(r && !r.kept ? '녹음했어요. 저장 공간이 부족해서 이 창을 닫으면 지워져요.' : '좋아요! 들어 보고, 마음에 안 들면 다시 녹음하세요.'); } catch (e) { syncRec(VOICE.errorText(e)); }
+function drawVoices() {
+  $('recList').innerHTML = VOICE.list.map((r) => '<li data-id="' + r.id + '"><label title="게임에서 쓰기"><input type="checkbox" data-do="on"' + (r.on ? ' checked' : '') + ' aria-label="' + esc(r.name) + ' 쓰기"></label><input class="vname" data-do="name" maxlength="8" value="' + esc(r.name) + '" aria-label="목소리 이름"><button type="button" class="btn-s" data-do="play">▶ 듣기</button><button type="button" class="vdel" data-do="del" aria-label="' + esc(r.name) + ' 지우기">×</button></li>').join('');
+}
+const voiceOf = (el) => VOICE.list.find((r) => r.id === el.closest('li').dataset.id);
+$('recList').addEventListener('change', (ev) => {
+  const r = voiceOf(ev.target); if (!r) return;
+  if (ev.target.dataset.do === 'on') { r.on = ev.target.checked; if (!VOICE.any()) syncRec('켜 둔 목소리가 없어서 기계 목소리가 나와요.'); else syncRec(); }
+  else { r.name = ev.target.value.trim() || r.name; ev.target.value = r.name; }
+  VOICE.saveIndex();
+});
+$('recList').addEventListener('click', async (ev) => {
+  const what = ev.target.dataset.do; if (what !== 'play' && what !== 'del') return;
+  const r = voiceOf(ev.target); if (!r) return;
+  if (recPlaying) { recPlaying.stop(); recPlaying = null; cancelBar(); }
+  if (what === 'play' && !VOICE.recording) { MG.ensureAudio(); if (!MG.audio.ctx) return; VOICE.rec = r; const pat = pick(TRICKS.LEVELS[settings().level].speeds); const p = recPlaying = VOICE.play(MG.audio.ctx, pat[0], pat[1]);
+    runBar(p.dur, () => MG.audio.ctx.currentTime - p.t0, (t) => '▶ ' + r.name + ' ' + t.toFixed(1) + ' / ' + p.dur.toFixed(1) + '초'); }
+  else if (what === 'del' && await askConfirm(r.name + ' 녹음을 지울까요?', '지우면 되돌릴 수 없어요.', '지우기')) { VOICE.remove(r.id); drawVoices(); syncRec(); }
+});
+// the bar under the buttons: time left while recording, how far along while listening
+let barId = 0;
+function runBar(total, now, text, left) {
+  cancelBar(); show('recTime', true);
+  const draw = () => { const t = Math.min(total, Math.max(0, now())), k = t / total; $('recTimeText').textContent = text(t); $('recTimeBar').style.width = (left ? 1 - k : k) * 100 + '%'; $('recTime').classList.toggle('low', !!left && total - t <= 3); if (!left && t >= total) cancelBar(); };
+  barId = setInterval(draw, 60); draw();
+}
+function cancelBar() { clearInterval(barId); show('recTime', false); }
+async function recStop(timeUp) {
+  cancelBar(); clearTimeout(recTimer); if (recMeter) { recMeter(); recMeter = null; }
+  try {
+    const r = await VOICE.stop(); drawVoices(); syncRec(r && timeUp === true ? VOICE.SECONDS + '초가 다 되어서 여기까지 녹음했어요. 잘렸으면 지우고 조금 더 빨리 말해 주세요.' : r && !r.kept ? '녹음했어요. 저장 공간이 부족해서 이 창을 닫으면 지워져요.' : '좋아요! 누구 목소리인지 이름을 적고 들어 보세요.');
+    const box = $('recList').lastElementChild; if (box) { box.scrollIntoView({ block: 'nearest' }); const n = box.querySelector('.vname'); n.focus(); n.select(); }
+  } catch (e) { syncRec(VOICE.errorText(e)); }
 }
 $('recBtn').addEventListener('click', async () => {
   if (VOICE.recording) return recStop();
@@ -164,7 +195,8 @@ $('recBtn').addEventListener('click', async () => {
   if (recPlaying) recPlaying.stop(); MG.bgm.stop(); MG.ensureAudio();
   try {
     const stream = await VOICE.start(); syncRec('듣고 있어요… "무궁화 꽃이 피었습니다"');
-    recTimer = setTimeout(recStop, 7000);
+    recTimer = setTimeout(() => recStop(true), VOICE.SECONDS * 1000);
+    const t0 = performance.now(); runBar(VOICE.SECONDS, () => (performance.now() - t0) / 1000, (t) => '남은 시간 ' + Math.ceil(VOICE.SECONDS - t) + '초', true);
     if (MG.audio.ctx) {
       const src = MG.audio.ctx.createMediaStreamSource(stream), an = MG.audio.ctx.createAnalyser(), buf = new Uint8Array(512); an.fftSize = 512; src.connect(an);
       const id = setInterval(() => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); $('recLevel').style.width = Math.min(100, m * 1.6) + '%'; }, 60);
@@ -172,10 +204,8 @@ $('recBtn').addEventListener('click', async () => {
     }
   } catch (e) { syncRec(VOICE.errorText(e)); }
 });
-$('recPlay').addEventListener('click', () => { MG.ensureAudio(); if (recPlaying) recPlaying.stop(); if (MG.audio.ctx && VOICE.rec) { const pat = pick(VOICE.PATTERNS); recPlaying = VOICE.play(MG.audio.ctx, pat[0], pat[1]); } });
-$('recDel').addEventListener('click', async () => { if (await askConfirm('녹음을 지울까요?', '지우면 되돌릴 수 없어요.', '지우기')) { VOICE.clear(); syncRec(); } });
 if (VOICE.load()) document.querySelector('input[name="voice"][value="rec"]').checked = true;
-syncRec();
+drawVoices(); syncRec();
 
 // ---------- Room ----------
 async function createRoom() {
@@ -302,23 +332,24 @@ $('qBtn').addEventListener('click', () => { const order = ['auto', '0', '1', '2'
 
 async function startRound() {
   if (VOICE.recording) await recStop();
-  if (recPlaying) { recPlaying.stop(); recPlaying = null; }
+  if (recPlaying) { recPlaying.stop(); recPlaying = null; cancelBar(); }
   MG.ensureAudio();
   if (speech.ok && !speech.voice) pickVoice();
   const s = settings();
   const list = Object.entries(players).filter(([, p]) => p && p.name && !p.kicked).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0));
   if (!list.length) return;
   const seed = 1 + Math.floor(Math.random() * 1e9);
-  MG.buildMap(s.map); MG.placeCourse(seed, s.items); MG.clearFx();
+  MG.buildMap(s.map); MG.placeCourse(seed, s.items); MG.hazards.set(s.items ? s.level : 'easy', seed); MG.clearFx(); TRICKS.reset();
   const startAt = NET.now() + 3600, endAt = startAt + s.time * 1000;
   const itemsObj = {}; MG.items.forEach((_, i) => { itemsObj[i] = { t: false }; });
   const up = { status: 'countdown', settings: s, seed, startAt, endAt, round: (room.round || 0) + 1, doll: { state: 'idle', lit: 0, cycle: 0 }, pos: null, events: null, items: MG.items.length ? itemsObj : null };
   list.forEach(([uid], i) => { Object.assign(up, { ['players/' + uid + '/slot']: i, ['players/' + uid + '/state']: 'play', ['players/' + uid + '/score']: 0, ['players/' + uid + '/passTime']: null, ['players/' + uid + '/why']: null }); });
   try { await roomRef.update(up); } catch (e) { $('lobbyErr').textContent = NET.errorText(e); return; }
   for (const [uid, p] of list) { const e = kids[uid]; if (e) { const sp = MG.slotPos(list.findIndex(([u]) => u === uid)); e.x = e.tx = sp.x; e.z = e.tz = sp.z; e.state = 'play'; e.sit = 0; e.tumble = null; } }
-  doll.state = 'idle'; doll.cycle = 0; doll.yaw = 0; MG.setDoll(0, false); MG.renderSong(0);
+  doll.state = 'idle'; doll.cycle = 0; doll.yaw = 0; doll.again = doll.mad = false; MG.songExtras({}); MG.setDoll(0, false); MG.renderSong(0);
   if (s.voice !== 'melody' && speech.ok) { try { if (voiceActive() && Object.keys(speech.D).length < 2) calibrateVoice(); else { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) { speech.calibrating = false; } }
   if (s.bgm) MG.bgm.start(); else MG.bgm.stop();
+  if (s.voice === 'rec') VOICE.warm(TRICKS.LEVELS[s.level].speeds.concat(s.level === 'easy' ? [] : [[0.7, 2.1], [1.4, 1.4], [1.8, 1.8], [2.1, 2.1]]));
   MG.q.samples = []; MG.q.measure = true;
   phase = 'countdown'; MG.intro = true; resultsShownFor = 0; showOnly('hud'); show('countdown', true);
 }
@@ -335,32 +366,48 @@ function updateCountdown() {
   }
 }
 const dollRef = () => roomRef.child('doll');
-function setDollState(state) { doll.state = state; dollRef().update({ state, lit: doll.lit, cycle: doll.cycle }); }
+// g: time to stop · hide: listen only · m: mission pose · mad: hurrying · h: clock of the moving obstacles
+function setDollState(state) {
+  doll.state = state; const p = doll.plan, d = { state, lit: doll.lit, cycle: doll.cycle, g: p.grace, hide: p.hide || null, m: p.mission || null, mad: doll.mad || null, h: Math.round(MG.hazards.t * 100) / 100 };
+  dollRef().update(d); MG.songExtras(d); if (state !== 'sing') show('singer', false);
+}
+// is the leader close to the finish?
+function leaderNear() { let z = 99; for (const e of Object.values(kids)) if (e.state === 'play') z = Math.min(z, e.z); return z < 2; }
+function startTurn() { doll.rec = null; doll.lit = MG.SYL.length; MG.renderSong(doll.lit, false); doll.t = 0; setDollState('turn'); MG.sfx.turn(); }
 function setLit(n) { if (n === doll.lit) return; doll.lit = n; MG.renderSong(n, doll.state === 'watch'); dollRef().child('lit').set(n); }
 function dollSing() {
   doll.t = 0; doll.si = 0; doll.token++; doll.spokeEnd = false; doll.lit = 0;
   stopSpeech();
   doll.voice = voiceActive();
-  if (recActive()) {
-    const pat = pick(VOICE.PATTERNS); doll.rec = VOICE.play(MG.audio.ctx, pat[0], pat[1]);
+  const s = settings(), wasMad = doll.mad; doll.mad = s.level !== 'easy' && leaderNear();
+  if (doll.mad && !wasMad) MG.toast('술래가 조급해졌어요! 더 빨라져요', 2.5);
+  const plan = doll.plan = TRICKS.plan(s.level, s.time - (room.endAt - NET.now()) / 1000, s.time, doll.mad, !MG.audio.muted);
+  const who = recActive() ? VOICE.next() : null;
+  show('singer', !!who); if (who) $('singer').textContent = '🎤 ' + who.name;
+  if (who) {
+    doll.rec = VOICE.play(MG.audio.ctx, plan.r1, plan.r2, plan.gap);
     doll.syl = doll.rec.syl; doll.estDur = doll.dur = doll.rec.dur + 0.05;
   } else if (doll.voice) {
-    const pat = pick(PATTERNS);
-    doll.parts = PART_TEXT.map((pt, i) => ({ text: pt.text, n: pt.n, rate: pat[i], idx: i }));
+    doll.parts = PART_TEXT.map((pt, i) => ({ text: pt.text, n: pt.n, rate: i ? plan.r2 : plan.r1, idx: i, gap: i ? plan.gap : 0 }));
     const syl = []; let t = 0.15;
-    doll.parts.forEach((p) => { const step = speechLen(p.idx, p.rate) / p.n; t += speech.lead; for (let i = 0; i < p.n; i++) { syl.push(t); t += step; } t += speech.tail + 0.15; });
+    doll.parts.forEach((p) => { const step = speechLen(p.idx, p.rate) / p.n; t += speech.lead + p.gap; for (let i = 0; i < p.n; i++) { syl.push(t); t += step; } t += speech.tail + 0.15; });
     doll.syl = syl; doll.estDur = doll.dur = t; doll.maxT = t * 2 + 2; doll.singStart = performance.now();
     speakParts(doll.parts, doll.token);
   } else {
-    const T = rand(2.2, 4.4), m = Math.random();
-    doll.syl = MG.SYL.map((_, i) => { const x = i / MG.SYL.length; return (m < 0.4 ? x : m < 0.75 ? Math.pow(x, 1.6) : Math.pow(x, 0.7)) * T; });
-    doll.estDur = doll.dur = T + 0.25;
+    const mel = TRICKS.melody(plan); doll.syl = mel.syl; doll.estDur = doll.dur = mel.dur;
   }
   setDollState('sing'); MG.renderSong(0, false);
 }
 function updateDoll(dt) {
   switch (doll.state) {
-    case 'pause': doll.t += dt; if (doll.t >= doll.dur && !(speech.calibrating && doll.t < 5)) dollSing(); break;
+    case 'pause':
+      doll.t += dt; if (doll.t < doll.dur || (speech.calibrating && doll.t < 5)) break;
+      if (doll.again) { doll.again = false; doll.plan = { grace: doll.plan.grace, watch: rand(1.1, 1.9) }; startTurn(); } else dollSing();   // the second look comes without a chant
+      break;
+    case 'feint':
+      doll.t += dt; doll.yaw = MG.feintYaw(doll.t);
+      if (doll.t >= 0.6) { doll.yaw = 0; if (doll.plan.feint === 'turn') startTurn(); else { doll.t = 0; doll.lit = 0; doll.dur = rand(0.15, 0.5); setDollState('pause'); MG.renderSong(0, false); } }
+      break;
     case 'sing': {
       doll.t = doll.rec ? MG.audio.ctx.currentTime - doll.rec.t0 : doll.t + dt;     // a recording keeps its own time
       const vDone = doll.voice && voiceDone();
@@ -370,21 +417,22 @@ function updateDoll(dt) {
       if (lit > doll.si) { if (!doll.voice && !doll.rec) for (let i = doll.si; i < lit; i++) MG.sfx.note(i); doll.si = lit; setLit(lit); }
       if (doll.voice ? (vDone && doll.t > 0.2) || doll.t > doll.maxT : doll.t >= doll.dur) {
         if (doll.voice && !vDone) { stopSpeech(); doll.token++; }
-        doll.rec = null; setLit(MG.SYL.length); doll.t = 0; setDollState('turn'); MG.sfx.turn();
+        setLit(MG.SYL.length);
+        if (doll.plan.feint) { doll.rec = null; doll.t = 0; setDollState('feint'); MG.sfx.turn(); } else startTurn();
       }
       break;
     }
     case 'turn':
-      doll.t += dt; doll.yaw = ease(doll.t / C.GRACE) * Math.PI;
-      if (doll.t >= C.GRACE) { doll.t = 0; doll.dur = rand(1.6, 3); doll.yaw = Math.PI; doll.beatT = 0; setDollState('watch'); MG.renderSong(MG.SYL.length, true); }
+      doll.t += dt; doll.yaw = ease(doll.t / doll.plan.grace) * Math.PI;
+      if (doll.t >= doll.plan.grace) { doll.t = 0; doll.dur = doll.plan.watch; doll.yaw = Math.PI; doll.beatT = 0; setDollState('watch'); MG.renderSong(MG.SYL.length, true); }
       break;
     case 'watch':
       doll.t += dt; doll.beatT -= dt; if (doll.beatT <= 0) { doll.beatT = 0.5; MG.sfx.beat(); }
-      if (doll.t >= doll.dur) { doll.cycle++; doll.t = 0; doll.lit = 0; setDollState('back'); MG.renderSong(0, false); }
+      if (doll.t >= doll.dur) { doll.again = !!doll.plan.again; doll.cycle++; doll.t = 0; doll.lit = 0; setDollState('back'); MG.renderSong(0, false); }
       break;
     case 'back':
       doll.t += dt; doll.yaw = Math.PI * (1 - ease(doll.t / 0.45));
-      if (doll.t >= 0.45) { doll.yaw = 0; doll.t = 0; doll.dur = rand(0.2, 0.6); setDollState('pause'); }
+      if (doll.t >= 0.45) { doll.yaw = 0; doll.t = 0; doll.dur = doll.again ? rand(0.25, 0.7) : rand(0.2, 0.6); setDollState('pause'); }
       break;
   }
   MG.setDoll(doll.yaw, doll.state === 'watch');
@@ -400,8 +448,9 @@ function finishRound() {
   if (phase !== 'play' && phase !== 'countdown') return;
   if (cfDone) cfDone(false);
   show('countdown', false); MG.intro = false;
+  show('singer', false);
   phase = 'done'; stopSpeech(); doll.token++; doll.state = 'idle'; MG.setDoll(0, false);
-  MG.signal(null);
+  MG.signal(null); MG.songExtras({}); MG.hazards.paused = true;
   roomRef.update({ status: 'done', 'doll/state': 'idle' });
   setTimeout(showResults, 1800);
 }
@@ -445,11 +494,22 @@ function updateCamera(dt) {
   MG.camera.position.copy(camPos); MG.camera.lookAt(camLook);
 }
 
+// ---------- Trying it out alone ----------
+// this screen has no character of its own, so say where to go
+$('tryBtn').addEventListener('click', () => { window.open(location.href.replace(/host(\.html)?([?#].*)?$/, '') + '?code=' + code, '_blank'); });
+let whereT = 0;
+addEventListener('keydown', (ev) => {
+  if (phase !== 'play' && phase !== 'countdown') return;
+  if (!/^(Key[WASDQE]|Arrow)/.test(ev.code) || performance.now() < whereT) return;
+  whereT = performance.now() + 4000; MG.toast('여기는 선생님 화면이에요. 캐릭터는 학생 화면에서 움직여요', 3.5);
+});
+
 // ---------- Loop ----------
 MG.loop((dt, time) => {
   if (phase === 'countdown') updateCountdown();
   if (phase === 'play') {
     updateDoll(dt); respawnItems(dt);
+    MG.hazards.paused = doll.state === 'turn' || doll.state === 'watch';
     const left = (room.endAt - NET.now()) / 1000;
     $('timer').textContent = MG.fmtTime(left); $('timer').classList.toggle('low', left <= 15);
     const c = counts();
@@ -459,10 +519,12 @@ MG.loop((dt, time) => {
     const c = counts(); $('sAlive').textContent = c.a; $('sPass').textContent = c.p; $('sOut').textContent = c.o;
     let v = 0.42;
     if (phase === 'countdown') v = 0.3;
-    else if (phase === 'play') v = (doll.state === 'turn' || doll.state === 'watch') ? 0 : doll.state === 'sing' ? (doll.voice || doll.rec ? 0.12 : 0.2) : 0.42;
+    else if (phase === 'play') v = (doll.state === 'turn' || doll.state === 'watch' || doll.state === 'feint') ? 0 : doll.state === 'sing' ? (doll.voice || doll.rec ? 0.12 : 0.2) : 0.42;
     else v = 0.25;
     MG.bgm.setLevel(v);
   }
+  if (phase !== 'play') MG.hazards.paused = true;
+  MG.hazards.update(dt);
   updateKids(dt, time);
   updateCamera(dt);
 });
