@@ -6,7 +6,7 @@
 - `host.html` 선생님 화면 (방 만들기, 맵·규칙 설정, 시작, 결과)
 - `js/engine.js` 3D 세상의 바탕(화면, 움직임, 효과음)
 - `js/characters.js` 학생 캐릭터와 술래, `js/scenery.js` 배경·장애물·아이템
-- `js/tricks.js` 난이도와 술래 속임수, `js/hazards.js` 맵마다 움직이는 방해물
+- `js/tricks.js` 난이도(한 번 노래할 때 빠르기가 바뀌는 횟수)와 술래 속임수, `js/hazards.js` 맵마다 움직이는 방해물
 - `js/voice.js` 여러 사람의 술래 목소리 녹음 (녹음은 선생님 컴퓨터에만 저장돼요)
 - `js/records.js` 지난 순위 기록 (선생님 컴퓨터의 브라우저에만 저장, CSV로 받기)
 - `js/host.js` 선생님 화면 동작, `js/play.js` 학생 화면 동작
