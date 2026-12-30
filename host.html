@@ -33,7 +33,9 @@
     </div>
   </div>
   <div class="song" id="song"></div>
+  <div class="mission" id="mission" hidden></div>
   <div class="alert" id="alert">멈춰요!</div>
+  <div class="singer" id="singer" hidden></div>
   <div class="popup" id="popup"></div>
   <div class="bottom"><span class="toast" id="toast"></span></div>
 </div>
@@ -83,6 +85,12 @@
           <label class="map-card"><input type="radio" name="map" value="space"><span><b>🚀 우주 정거장</b><small>덤블링이 높이 떠요</small></span></label>
         </div>
       </fieldset>
+      <fieldset><legend>난이도</legend><div class="seg">
+        <label><input type="radio" name="level" value="easy"><span>쉬움</span></label>
+        <label><input type="radio" name="level" value="normal" checked><span>보통</span></label>
+        <label><input type="radio" name="level" value="hard"><span>어려움</span></label>
+      </div></fieldset>
+      <p class="note" id="levelNote"></p>
       <fieldset><legend>제한 시간</legend><div class="seg">
         <label><input type="radio" name="time" value="60"><span>60초</span></label>
         <label><input type="radio" name="time" value="90" checked><span>90초</span></label>
@@ -101,19 +109,20 @@
       <div class="rec-box" id="recBox" hidden>
         <p id="recMsg" aria-live="polite"></p>
         <div class="rec-level"><i id="recLevel"></i></div>
+        <div class="rec-time" id="recTime" hidden><b id="recTimeText"></b><div class="rec-level"><i id="recTimeBar"></i></div></div>
         <div class="rec-btns">
           <button id="recBtn" class="btn-s rec" type="button">● 녹음하기</button>
-          <button id="recPlay" class="btn-s" type="button">▶ 들어 보기</button>
-          <button id="recDel" class="btn-s" type="button">지우기</button>
         </div>
+        <ul class="voices" id="recList"></ul>
       </div>
       <fieldset><legend>배경음악</legend><div class="seg">
         <label><input type="radio" name="bgm" value="on" checked><span>켜기</span></label>
         <label><input type="radio" name="bgm" value="off"><span>끄기</span></label>
       </div></fieldset>
     </div>
-    <p class="tip"><b>안내</b>술래 목소리와 배경음악은 이 선생님 화면에서 나와요. 교실 스피커에 연결해 주세요. 학생 기기에서는 효과음만 나요.</p>
+    <p class="note">술래 목소리와 배경음악은 이 화면에서만 나와요. 교실 스피커에 연결해 주세요.</p>
     <div class="room-tools">
+      <button id="tryBtn" class="linkish" type="button">학생 화면 열어 보기</button>
       <button id="newRoomBtn" class="linkish" type="button">새 방 만들기</button>
       <button id="closeRoomBtn" class="linkish" type="button">방 닫기</button>
     </div>
@@ -168,7 +177,9 @@
 <script src="js/engine.js"></script>
 <script src="js/characters.js"></script>
 <script src="js/scenery.js"></script>
+<script src="js/hazards.js"></script>
 <script src="js/voice.js"></script>
+<script src="js/tricks.js"></script>
 <script src="js/host.js"></script>
 </body>
 </html>
