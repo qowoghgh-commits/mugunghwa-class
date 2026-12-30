@@ -70,7 +70,7 @@
       <div id="qr" aria-label="참가 주소 QR 코드"></div>
     </div>
     <div>
-      <h3>들어온 학생 <span id="count">0</span>명</h3>
+      <div class="roster-head"><h3>들어온 학생 <span id="count">0</span>명</h3><input id="className" maxlength="12" placeholder="반 이름 (기록에 적혀요)" aria-label="반 이름" autocomplete="off"></div>
       <div class="roster" id="roster"><span class="empty">아직 아무도 없어요. 학생들이 들어오면 여기에 이름이 나와요.</span></div>
     </div>
     </div>
@@ -122,6 +122,7 @@
     </div>
     <p class="note">술래 목소리와 배경음악은 이 화면에서만 나와요. 교실 스피커에 연결해 주세요.</p>
     <div class="room-tools">
+      <button id="recordsBtn" class="linkish" type="button">지난 순위 기록</button>
       <button id="tryBtn" class="linkish" type="button">학생 화면 열어 보기</button>
       <button id="newRoomBtn" class="linkish" type="button">새 방 만들기</button>
       <button id="closeRoomBtn" class="linkish" type="button">방 닫기</button>
@@ -142,11 +143,30 @@
     <h2 id="resHead">결과</h2>
     <div class="podium" id="podium"></div>
     <div class="rank-wrap"><table class="rank" id="rankTable"><thead><tr><th>순위</th><th>이름</th><th>결과</th><th>점수</th><th>걸린 시간</th></tr></thead><tbody id="rankBody"></tbody></table></div>
-    <button id="allRanksBtn" class="linkish" type="button" hidden>전체 순위 보기</button>
+    <div class="room-tools"><button id="allRanksBtn" class="linkish" type="button" hidden>전체 순위 보기</button><button id="recordsBtn2" class="linkish" type="button">지난 순위 기록</button><span class="note" id="savedNote" role="status"></span></div>
     <div class="btns">
       <button id="againBtn" class="big" type="button">같은 학생들과 다시 하기</button>
       <button id="toLobbyBtn" class="plain" type="button">설정 바꾸기</button>
       <button id="closeRoomBtn2" class="plain" type="button">방 닫기</button>
+    </div>
+  </div>
+</section>
+
+<!-- Rankings of past rounds -->
+<section id="records" class="overlay" role="dialog" aria-modal="true" aria-labelledby="recordsTitle" hidden>
+  <div class="panel wide">
+    <h2 id="recordsTitle">지난 순위 기록</h2>
+    <div class="record-tools">
+      <button class="btn-s" type="button" data-tab="sum">누적 순위</button>
+      <button class="btn-s" type="button" data-tab="rounds">판별 기록</button>
+      <select id="recordPick" aria-label="볼 기록 고르기"></select>
+    </div>
+    <div class="record-body" id="recordBody"></div>
+    <p class="note">기록은 이 컴퓨터의 이 브라우저에만 저장돼요. 다른 컴퓨터로 옮기려면 파일로 받아 주세요.</p>
+    <div class="btns">
+      <button id="recordCsv" class="plain" type="button">엑셀 파일로 받기</button>
+      <button id="recordClear" class="plain" type="button">보이는 기록 지우기</button>
+      <button id="recordClose" class="big" type="button">닫기</button>
     </div>
   </div>
 </section>
@@ -180,6 +200,7 @@
 <script src="js/hazards.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/tricks.js"></script>
+<script src="js/records.js"></script>
 <script src="js/host.js"></script>
 </body>
 </html>
