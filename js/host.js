@@ -10,7 +10,7 @@ let code = null, roomRef = null, room = { status: 'lobby' }, players = {}, posDa
 const kids = {};                    // uid -> entity drawn on screen
 MG.fogScale = 1.9;                 // the teacher camera stands further away
 let showNames = true, showAllRanks = false, phase = 'loading', resultsShownFor = 0;
-const doll = { state: 'idle', t: 0, dur: 0, estDur: 0, maxT: 0, yaw: 0, syl: [], si: 0, token: 0, voice: false, spokeEnd: false, parts: [], cycle: 0, beatT: 0, lit: 0 };
+const doll = { state: 'idle', t: 0, dur: 0, estDur: 0, maxT: 0, yaw: 0, syl: [], si: 0, token: 0, voice: false, spokeEnd: false, parts: [], cycle: 0, beatT: 0, lit: 0, rec: null };
 
 // ---------- Voice (device text-to-speech on the teacher computer) ----------
 const speech = { ok: !window.__silentTest && typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined', voice: null,
@@ -40,7 +40,7 @@ function pickVoice() {
   if (!speech.ok) { updateVoiceNote(); return; }
   let vs = []; try { vs = speechSynthesis.getVoices() || []; } catch (e) { vs = []; }
   const ko = vs.filter((v) => /^ko/i.test(v.lang || ''));
-  speech.voice = ko.find((v) => /google/i.test(v.name)) || ko.find((v) => !v.localService) || ko[0] || null;
+  speech.voice = ko.find((v) => /natural|neural/i.test(v.name)) || ko.find((v) => /google/i.test(v.name)) || ko.find((v) => !v.localService) || ko[0] || null;
   updateVoiceNote();
 }
 function updateVoiceNote() {
@@ -49,8 +49,10 @@ function updateVoiceNote() {
     : !speech.voice ? '이 컴퓨터에서 한국어 목소리를 찾지 못하면 멜로디로 나와요.' : '한국어 목소리 준비 완료. 술래가 빠르기를 바꿔 가며 말해요.';
 }
 if (speech.ok) { pickVoice(); try { speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) { speechSynthesis.onvoiceschanged = pickVoice; } } else updateVoiceNote();
-const voiceActive = () => settings().voice === 'voice' && speech.ok && !!speech.voice && !MG.audio.muted;
-const stopSpeech = () => { if (speech.ok) { try { speechSynthesis.cancel(); } catch (e) {} } };
+// a recording is used when there is one; without it the device voice steps in
+const recActive = () => settings().voice === 'rec' && !!VOICE.rec && !!MG.audio.ctx && !MG.audio.muted;
+const voiceActive = () => settings().voice !== 'melody' && !(settings().voice === 'rec' && VOICE.rec) && speech.ok && !!speech.voice && !MG.audio.muted;
+const stopSpeech = () => { if (doll.rec) { doll.rec.stop(); doll.rec = null; } if (speech.ok) { try { speechSynthesis.cancel(); } catch (e) {} } };
 function speakParts(parts, token) {
   stopSpeech();
   parts.forEach((p, idx) => {
@@ -138,9 +140,42 @@ function applySettingsToForm(s) {
 }
 document.querySelectorAll('#lobby input[type=radio]').forEach((r) => r.addEventListener('change', () => {
   const s = settings();
-  MG.buildMap(s.map);
+  MG.buildMap(s.map); syncRec();
   if (roomRef) roomRef.child('settings').set(s);
 }));
+
+// ---------- Record the chant ----------
+let recTimer = 0, recMeter = null, recPlaying = null;
+function syncRec(msg) {
+  const want = settings().voice === 'rec', has = !!VOICE.rec;
+  show('recBox', want); show('voiceNote', settings().voice === 'voice');
+  if (!want) return;
+  $('recMsg').textContent = msg || (has ? '녹음한 목소리로 술래가 말해요. 빠르기는 게임이 알아서 바꿔요.' : '버튼을 누르고 "무궁화 꽃이 피었습니다"를 말해 주세요. 녹음은 이 컴퓨터에만 저장돼요.');
+  $('recBtn').textContent = VOICE.recording ? '■ 다 말했어요' : has ? '● 다시 녹음하기' : '● 녹음하기'; $('recBtn').classList.toggle('on', VOICE.recording);
+  show('recPlay', has && !VOICE.recording); show('recDel', has && !VOICE.recording);
+}
+async function recStop() {
+  clearTimeout(recTimer); if (recMeter) { recMeter(); recMeter = null; }
+  try { const r = await VOICE.stop(); syncRec(r && !r.kept ? '녹음했어요. 저장 공간이 부족해서 이 창을 닫으면 지워져요.' : '좋아요! 들어 보고, 마음에 안 들면 다시 녹음하세요.'); } catch (e) { syncRec(VOICE.errorText(e)); }
+}
+$('recBtn').addEventListener('click', async () => {
+  if (VOICE.recording) return recStop();
+  if (!VOICE.supported()) return syncRec('이 브라우저에서는 녹음할 수 없어요. 크롬이나 엣지로 열어 주세요.');
+  if (recPlaying) recPlaying.stop(); MG.bgm.stop(); MG.ensureAudio();
+  try {
+    const stream = await VOICE.start(); syncRec('듣고 있어요… "무궁화 꽃이 피었습니다"');
+    recTimer = setTimeout(recStop, 7000);
+    if (MG.audio.ctx) {
+      const src = MG.audio.ctx.createMediaStreamSource(stream), an = MG.audio.ctx.createAnalyser(), buf = new Uint8Array(512); an.fftSize = 512; src.connect(an);
+      const id = setInterval(() => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); $('recLevel').style.width = Math.min(100, m * 1.6) + '%'; }, 60);
+      recMeter = () => { clearInterval(id); src.disconnect(); $('recLevel').style.width = '0'; };
+    }
+  } catch (e) { syncRec(VOICE.errorText(e)); }
+});
+$('recPlay').addEventListener('click', () => { MG.ensureAudio(); if (recPlaying) recPlaying.stop(); if (MG.audio.ctx && VOICE.rec) { const pat = pick(VOICE.PATTERNS); recPlaying = VOICE.play(MG.audio.ctx, pat[0], pat[1]); } });
+$('recDel').addEventListener('click', async () => { if (await askConfirm('녹음을 지울까요?', '지우면 되돌릴 수 없어요.', '지우기')) { VOICE.clear(); syncRec(); } });
+if (VOICE.load()) document.querySelector('input[name="voice"][value="rec"]').checked = true;
+syncRec();
 
 // ---------- Room ----------
 async function createRoom() {
@@ -172,7 +207,7 @@ function attachRoom(c) {
   $('joinUrl').textContent = url.replace(/^https?:\/\//, '');
   $('qr').innerHTML = '';
   try { new QRCode($('qr'), { text: url, width: 136, height: 136, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
-  roomRef.child('settings').get().then((s) => { applySettingsToForm(s.val()); MG.buildMap(settings().map); });
+  roomRef.child('settings').get().then((s) => { applySettingsToForm(s.val()); syncRec(); MG.buildMap(settings().map); });
   roomRef.on('value', (snap) => {
     const r = snap.val();
     if (!r) { if (phase !== 'closed') { phase = 'closed'; showOnly('closed'); } return; }
@@ -205,9 +240,10 @@ function syncKids() {
   for (const [uid, p] of Object.entries(players)) {
     if (!p || !p.name || p.kicked) continue;
     let e = kids[uid];
+    if (e && e.lookKey !== MG.lookKey(p)) { MG.removeKid(e.kid); e.kid = MG.makeKid(p, p.name, false); e.lookKey = MG.lookKey(p); if (e.kid.label) e.kid.label.visible = showNames; }
     if (!e) {
       const start = MG.slotPos(p.slot != null ? p.slot : Object.keys(kids).length);
-      e = kids[uid] = MG.newEntity(MG.makeKid(MG.SHIRTS[(p.color || 0) % MG.SHIRTS.length], MG.HAIRS[(p.color || 0) % MG.HAIRS.length], p.name, false), start.x, start.z);
+      e = kids[uid] = MG.newEntity(MG.makeKid(p, p.name, false), start.x, start.z); e.lookKey = MG.lookKey(p);
       e.tx = e.x; e.tz = e.z; e.state = p.state || 'lobby';
       if (e.kid.label) e.kid.label.visible = showNames;
     }
@@ -265,6 +301,8 @@ $('muteBtn').addEventListener('click', () => {
 $('qBtn').addEventListener('click', () => { const order = ['auto', '0', '1', '2']; MG.setQuality(order[(order.indexOf(MG.q.setting) + 1) % 4]); });
 
 async function startRound() {
+  if (VOICE.recording) await recStop();
+  if (recPlaying) { recPlaying.stop(); recPlaying = null; }
   MG.ensureAudio();
   if (speech.ok && !speech.voice) pickVoice();
   const s = settings();
@@ -279,10 +317,10 @@ async function startRound() {
   try { await roomRef.update(up); } catch (e) { $('lobbyErr').textContent = NET.errorText(e); return; }
   for (const [uid, p] of list) { const e = kids[uid]; if (e) { const sp = MG.slotPos(list.findIndex(([u]) => u === uid)); e.x = e.tx = sp.x; e.z = e.tz = sp.z; e.state = 'play'; e.sit = 0; e.tumble = null; } }
   doll.state = 'idle'; doll.cycle = 0; doll.yaw = 0; MG.setDoll(0, false); MG.renderSong(0);
-  if (s.voice === 'voice') { try { if (voiceActive() && Object.keys(speech.D).length < 2) calibrateVoice(); else { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) { speech.calibrating = false; } }
+  if (s.voice !== 'melody' && speech.ok) { try { if (voiceActive() && Object.keys(speech.D).length < 2) calibrateVoice(); else { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) { speech.calibrating = false; } }
   if (s.bgm) MG.bgm.start(); else MG.bgm.stop();
   MG.q.samples = []; MG.q.measure = true;
-  phase = 'countdown'; resultsShownFor = 0; showOnly('hud'); show('countdown', true);
+  phase = 'countdown'; MG.intro = true; resultsShownFor = 0; showOnly('hud'); show('countdown', true);
 }
 let lastCount = -1;
 function updateCountdown() {
@@ -290,7 +328,7 @@ function updateCountdown() {
   const n = Math.ceil(left - 0.2);
   if (n !== lastCount) { lastCount = n; $('countdown').textContent = n > 0 ? n : '시작!'; MG.sfx.count(n <= 0); }
   if (left <= 0) {
-    show('countdown', false); phase = 'play';
+    show('countdown', false); phase = 'play'; MG.intro = false;
     roomRef.update({ status: 'play' });
     doll.state = 'pause'; doll.t = 0; doll.dur = 0.8;
     MG.toast('노래하는 동안 앞으로!', 3);
@@ -301,8 +339,12 @@ function setDollState(state) { doll.state = state; dollRef().update({ state, lit
 function setLit(n) { if (n === doll.lit) return; doll.lit = n; MG.renderSong(n, doll.state === 'watch'); dollRef().child('lit').set(n); }
 function dollSing() {
   doll.t = 0; doll.si = 0; doll.token++; doll.spokeEnd = false; doll.lit = 0;
+  stopSpeech();
   doll.voice = voiceActive();
-  if (doll.voice) {
+  if (recActive()) {
+    const pat = pick(VOICE.PATTERNS); doll.rec = VOICE.play(MG.audio.ctx, pat[0], pat[1]);
+    doll.syl = doll.rec.syl; doll.estDur = doll.dur = doll.rec.dur + 0.05;
+  } else if (doll.voice) {
     const pat = pick(PATTERNS);
     doll.parts = PART_TEXT.map((pt, i) => ({ text: pt.text, n: pt.n, rate: pat[i], idx: i }));
     const syl = []; let t = 0.15;
@@ -320,15 +362,15 @@ function updateDoll(dt) {
   switch (doll.state) {
     case 'pause': doll.t += dt; if (doll.t >= doll.dur && !(speech.calibrating && doll.t < 5)) dollSing(); break;
     case 'sing': {
-      doll.t += dt;
+      doll.t = doll.rec ? MG.audio.ctx.currentTime - doll.rec.t0 : doll.t + dt;     // a recording keeps its own time
       const vDone = doll.voice && voiceDone();
       let lit;
       if (doll.voice) lit = vDone ? MG.SYL.length : voiceLitNow();
       else { lit = 0; while (lit < MG.SYL.length && doll.t >= doll.syl[lit]) lit++; }
-      if (lit > doll.si) { if (!doll.voice) for (let i = doll.si; i < lit; i++) MG.sfx.note(i); doll.si = lit; setLit(lit); }
+      if (lit > doll.si) { if (!doll.voice && !doll.rec) for (let i = doll.si; i < lit; i++) MG.sfx.note(i); doll.si = lit; setLit(lit); }
       if (doll.voice ? (vDone && doll.t > 0.2) || doll.t > doll.maxT : doll.t >= doll.dur) {
         if (doll.voice && !vDone) { stopSpeech(); doll.token++; }
-        setLit(MG.SYL.length); doll.t = 0; setDollState('turn'); MG.sfx.turn();
+        doll.rec = null; setLit(MG.SYL.length); doll.t = 0; setDollState('turn'); MG.sfx.turn();
       }
       break;
     }
@@ -357,7 +399,7 @@ function respawnItems(dt) {
 function finishRound() {
   if (phase !== 'play' && phase !== 'countdown') return;
   if (cfDone) cfDone(false);
-  show('countdown', false);
+  show('countdown', false); MG.intro = false;
   phase = 'done'; stopSpeech(); doll.token++; doll.state = 'idle'; MG.setDoll(0, false);
   MG.signal(null);
   roomRef.update({ status: 'done', 'doll/state': 'idle' });
@@ -417,7 +459,7 @@ MG.loop((dt, time) => {
     const c = counts(); $('sAlive').textContent = c.a; $('sPass').textContent = c.p; $('sOut').textContent = c.o;
     let v = 0.42;
     if (phase === 'countdown') v = 0.3;
-    else if (phase === 'play') v = (doll.state === 'turn' || doll.state === 'watch') ? 0 : doll.state === 'sing' ? (doll.voice ? 0.14 : 0.2) : 0.42;
+    else if (phase === 'play') v = (doll.state === 'turn' || doll.state === 'watch') ? 0 : doll.state === 'sing' ? (doll.voice || doll.rec ? 0.12 : 0.2) : 0.42;
     else v = 0.25;
     MG.bgm.setLevel(v);
   }

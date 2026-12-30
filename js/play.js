@@ -17,6 +17,19 @@ const others = {};
 const dl = { state: 'idle', lit: 0, cycle: 0, yaw: 0 };   // 술래 as seen on this screen
 let lastEventAt = 0;
 
+// ---------- My look ----------
+let myLook = MG.ok ? MG.randomLook() : { color: 0, hair: 0, outfit: 0 };
+try { const l = JSON.parse(localStorage.getItem('mg.look')); if (l && MG.ok) myLook = MG.lookOf(l); } catch (e) {}
+function changeLook(part, v) {
+  const n = { hair: MG.HAIR_NAMES, outfit: MG.OUTFIT_NAMES, color: MG.SHIRTS }[part].length;
+  myLook = Object.assign({}, myLook, { [part]: (v + n) % n });
+  try { localStorage.setItem('mg.look', JSON.stringify(myLook)); } catch (e) {}
+  if (roomRef) roomRef.child('players/' + NET.uid).update(myLook);
+}
+document.querySelectorAll('[data-look]').forEach((b) => b.addEventListener('click', () => changeLook(b.dataset.look, myLook[b.dataset.look] + +b.dataset.dir)));
+$('lkColors').innerHTML = MG.SHIRTS.map((c, i) => '<button type="button" data-c="' + i + '" aria-label="색 ' + (i + 1) + '" style="background:#' + c.toString(16).padStart(6, '0') + '"></button>').join('');
+$('lkColors').addEventListener('click', (ev) => { const c = ev.target.getAttribute('data-c'); if (c != null) changeLook('color', +c); });
+
 // ---------- Join ----------
 const params = new URLSearchParams(location.search);
 if (params.get('code')) $('codeIn').value = params.get('code').replace(/\D/g, '').slice(0, 4);
@@ -36,8 +49,7 @@ $('joinForm').addEventListener('submit', async (ev) => {
     if (!snap.exists()) throw { mine: '그런 방이 없어요. 방 번호를 다시 확인해 주세요.' };
     const r = snap.val(), count = Object.keys(r.players || {}).length;
     if (count >= 40) throw { mine: '방이 꽉 찼어요.' };
-    const color = count % MG.SHIRTS.length;
-    await ref.child('players/' + NET.uid).set({ name: n, color, joinedAt: NET.TS(), state: 'lobby' });
+    await ref.child('players/' + NET.uid).set({ name: n, ...myLook, joinedAt: NET.TS(), state: 'lobby' });
     ref.child('players/' + NET.uid).onDisconnect().remove();
     ref.child('pos/' + NET.uid).onDisconnect().remove();
     try { localStorage.setItem('mg.name', n); } catch (e) {}
@@ -75,13 +87,16 @@ function onRoom(r) {
     syncItems(); syncOthers(); handleEvent(r.events && r.events[NET.uid]);
   }
 }
-function enterWait(late) { phase = 'wait'; MG.q.measure = false; showOnly('wait'); if (room && room.settings) MG.buildMap(room.settings.map); renderWait(late); }
+function enterWait(late) { phase = 'wait'; MG.intro = false; MG.q.measure = false; showOnly('wait'); if (room && room.settings) MG.buildMap(room.settings.map); renderWait(late); }
 function renderWait(late) {
   $('wTitle').textContent = late ? '지금 판이 끝나면 같이 해요' : '선생님이 시작하기를 기다려요';
   const list = Object.values(players).filter((p) => p && p.name && !p.kicked);
   $('wSub').textContent = '지금 들어온 친구들 ' + list.length + '명' + (room && room.settings ? ' · 맵: ' + MG.MAPS[room.settings.map].name : '');
   const mine = players[NET.uid];
-  if (mine) $('meCard').innerHTML = MG.avatar(mine.color) + '<div><b>' + esc(mine.name) + '</b><span>이 옷을 입은 캐릭터가 나예요</span></div>';
+  if (mine) {
+    const l = MG.lookOf(mine); $('meImg').src = MG.portrait(mine); $('meName').textContent = mine.name; $('lkHair').textContent = MG.HAIR_NAMES[l.hair]; $('lkOutfit').textContent = MG.OUTFIT_NAMES[l.outfit];
+    document.querySelectorAll('#lkColors button').forEach((b, i) => b.classList.toggle('on', i === l.color));
+  }
   $('wRoster').innerHTML = Object.entries(players).filter(([, p]) => p && p.name && !p.kicked).sort((a, b) => (b[0] === NET.uid) - (a[0] === NET.uid)).map(([uid, p]) => '<span class="kid-chip' + (uid === NET.uid ? ' mine' : '') + '" style="padding-right:12px"><i style="background:#' + MG.SHIRTS[(p.color || 0) % MG.SHIRTS.length].toString(16).padStart(6, '0') + '"></i>' + esc(p.name) + '</span>').join('');
 }
 
@@ -91,11 +106,13 @@ function startLocalRound() {
   myRound = r.round;
   MG.buildMap(r.settings.map); MG.placeCourse(r.seed, r.settings.items); MG.clearFx();
   const sp = MG.slotPos(mine.slot);
-  if (!me) me = MG.newEntity(MG.makeKid(MG.SHIRTS[(mine.color || 0) % MG.SHIRTS.length], MG.HAIRS[(mine.color || 0) % MG.HAIRS.length], '나', true), sp.x, sp.z);
-  if (!marker) marker = MG.addMarker(me.kid);
+  if (!me || me.lookKey !== MG.lookKey(mine)) {
+    const kid = MG.makeKid(mine, '나', true); if (me) { MG.removeKid(me.kid); me.kid = kid; } else me = MG.newEntity(kid, sp.x, sp.z);
+    me.lookKey = MG.lookKey(mine); marker = MG.addMarker(kid);
+  }
   Object.assign(me, { x: sp.x, z: sp.z, vx: 0, vz: 0, state: 'play', sit: 0, pose: 'none', poseT: 9, tumble: null, landedAt: null, shield: false, frozen: false,
     frozenUntil: null, safeCycle: -1, speedT: 0, slowT: 0, reverseT: 0, watchPose: null, nearMiss: false, why: null, passTime: null });
-  me.kid.root.rotation.y = 0;
+  me.kid.root.rotation.y = 0; MG.intro = NET.now() < r.startAt;
   score = 0; poseWins = 0; tumbles = 0; itemsTaken = 0; lastPose = null;
   dl.state = 'idle'; dl.lit = 0; dl.cycle = 0; dl.yaw = 0; MG.setDoll(0, false); MG.renderSong(0);
   camPos.set(me.x * 0.85, 9, me.z + 16);
@@ -109,7 +126,7 @@ let lastCount = -1;
 function updateCountdown() {
   const left = (room.startAt - NET.now()) / 1000, n = Math.ceil(left - 0.2);
   if (n !== lastCount) { lastCount = n; $('countdown').textContent = n > 0 ? n : '시작!'; MG.sfx.count(n <= 0); }
-  if (left <= 0) { show('countdown', false); phase = 'play'; MG.toast(isTouch ? '왼쪽을 밀어서 앞으로!' : 'W 키를 눌러 앞으로!', 3); }
+  if (left <= 0) { show('countdown', false); phase = 'play'; MG.intro = false; MG.toast(isTouch ? '왼쪽을 밀어서 앞으로!' : 'W 키를 눌러 앞으로!', 3); }
 }
 function writeMe(extra) { if (roomRef) roomRef.child('players/' + NET.uid).update(Object.assign({ state: me.state, score }, extra || {})); }
 function eliminate(why) {
@@ -141,6 +158,7 @@ $('specPrev').addEventListener('click', () => stepWatch(-1));
 $('specNext').addEventListener('click', () => stepWatch(1));
 
 function endLocalRound() {
+  MG.intro = false; show('countdown', false);
   if (me && me.state === 'play') { me.state = 'out'; me.why = 'time'; writeMe({ why: 'time' }); }
   phase = 'done'; MG.q.measure = false;
   MG.signal(null); $('vignette').classList.remove('on');
@@ -218,7 +236,7 @@ function checkItems() {
   });
 }
 function applyItem(it) {
-  itemsTaken++; MG.popup(it.icon + ' ' + it.name, !it.good); it.good ? MG.sfx.good() : MG.sfx.bad();
+  itemsTaken++; MG.popup(it.icon + ' ' + it.name, !it.good); it.good ? MG.sfx.good() : MG.sfx.bad(); MG.showItem(it.id, me.kid);
   switch (it.id) {
     case 'shield': me.shield = true; break;
     case 'speed': me.speedT = 6; me.slowT = 0; break;
@@ -256,7 +274,8 @@ function syncOthers() {
   for (const [uid, p] of Object.entries(players)) {
     if (uid === NET.uid || !p || !p.name || p.kicked || p.slot == null) continue;
     let e = others[uid];
-    if (!e) { const sp = MG.slotPos(p.slot); e = others[uid] = MG.newEntity(MG.makeKid(MG.SHIRTS[(p.color || 0) % MG.SHIRTS.length], MG.HAIRS[(p.color || 0) % MG.HAIRS.length], p.name, false), sp.x, sp.z); e.tx = e.x; e.tz = e.z; }
+    if (e && e.lookKey !== MG.lookKey(p)) { MG.removeKid(e.kid); e.kid = MG.makeKid(p, p.name, false); e.lookKey = MG.lookKey(p); }
+    if (!e) { const sp = MG.slotPos(p.slot); e = others[uid] = MG.newEntity(MG.makeKid(p, p.name, false), sp.x, sp.z); e.lookKey = MG.lookKey(p); e.tx = e.x; e.tz = e.z; }
     const st = p.state === 'lobby' ? 'play' : (p.state || 'play');
     if (st === 'out' && e.state !== 'out') MG.launchBalloon(e.x, e.z, false);
     e.state = st;
