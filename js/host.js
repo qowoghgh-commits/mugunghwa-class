@@ -131,6 +131,14 @@ addEventListener('keydown', (ev) => {
   else if (ev.key === 'Tab') { ev.preventDefault(); (document.activeElement === $('cfNo') ? $('cfYes') : $('cfNo')).focus(); }
 });
 
+// ---------- Rankings of past rounds ----------
+RECORDS.init({ esc, ask: askConfirm });
+const className = () => $('className').value.trim();
+try { $('className').value = localStorage.getItem('mg.class') || ''; } catch (e) {}
+$('className').addEventListener('change', () => { try { localStorage.setItem('mg.class', className()); } catch (e) {} });
+$('recordsBtn').addEventListener('click', () => RECORDS.open(className()));
+$('recordsBtn2').addEventListener('click', () => RECORDS.open(className()));
+
 // ---------- Settings ----------
 const val = (name) => document.querySelector('input[name="' + name + '"]:checked').value;
 function settings() { return { map: val('map'), time: +val('time'), items: val('items') === 'on', voice: val('voice'), bgm: val('bgm') === 'on', level: val('level') }; }
@@ -461,6 +469,7 @@ function showResults() {
   MG.q.measure = false;
   const list = Object.values(players).filter((p) => p && p.name && !p.kicked && p.slot != null);
   list.sort(MG.rankSort);
+  if (list.length) $('savedNote').textContent = RECORDS.add({ cls: className(), map: room.settings.map, level: room.settings.level }, list) ? '순위를 저장했어요.' : '저장 공간이 부족해서 순위를 저장하지 못했어요.';
   const passed = list.filter((p) => p.state === 'pass').length;
   $('resHead').textContent = list.length + '명 중 ' + passed + '명 통과!';
   MG.podium($('podium'), list, esc);
