@@ -185,11 +185,7 @@ a { color: var(--pink); }
 .rank-wrap { max-height: max(140px, calc(100vh - 550px)); overflow-y: auto; }
 .rank tr.more { display: none; } .rank.all tr.more { display: table-row; }
 
-/* little block figure */
-.ava { position: relative; display: inline-block; flex: none; width: 40px; height: 56px; font-size: 0; }
-.ava::before { content: ""; position: absolute; left: 7px; top: 0; width: 26px; height: 26px; border-radius: 5px; background: linear-gradient(var(--hair) 30%, #f6d2b2 30%); }
-.ava::after { content: ""; position: absolute; left: 3px; top: 26px; width: 34px; height: 30px; border-radius: 5px 5px 0 0; background: var(--shirt); }
-.ava u { position: absolute; z-index: 1; left: 13px; top: 13px; width: 4px; height: 5px; background: #222; box-shadow: 10px 0 0 #222; }
+.ava { display: block; width: 92px; height: 92px; margin-bottom: -10px; }
 .podium { display: flex; justify-content: center; align-items: flex-end; gap: 10px; }
 .step { flex: 1; max-width: 170px; min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .step b { font-family: var(--display); font-weight: 400; font-size: 20px; max-width: 100%; overflow-wrap: anywhere; text-align: center; padding: 4px 0; }
@@ -198,8 +194,15 @@ a { color: var(--pink); }
 .step.s1 span { height: 92px; background: var(--gold); } .step.s1 em { font-size: 28px; }
 .step.s2 span { height: 72px; background: #dbe3ea; } .step.s3 span { background: #eec39a; }
 .no-podium { margin: 0; font-family: var(--display); font-size: 18px; text-align: center; padding: 14px; }
-.me-card { display: flex; align-items: flex-end; gap: 14px; background: #ffe3ee; border-radius: 16px; padding: 12px 16px 0; }
-.me-card div { padding-bottom: 12px; } .me-card b { display: block; font-family: var(--display); font-weight: 400; font-size: 24px; } .me-card span { font-size: 14px; }
+.me-card { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: center; background: #ffe3ee; border-radius: 16px; padding: 10px 14px 10px 6px; }
+.me-card img { width: 150px; height: 150px; }
+.me-edit { display: grid; gap: 8px; } .me-edit b { font-family: var(--display); font-weight: 400; font-size: 24px; }
+.pick { display: flex; align-items: center; gap: 6px; } .pick span { width: 32px; font-size: 14px; } .pick em { flex: 1; text-align: center; font-style: normal; font-family: var(--display); font-size: 16px; }
+.pick button { font: inherit; width: 40px; height: 36px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); cursor: pointer; touch-action: manipulation; }
+.swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; } .swatches button { height: 28px; border: 2px solid rgba(31,42,55,.35); border-radius: 9px; cursor: pointer; padding: 0; } .swatches button.on { border: 3px solid var(--ink); box-shadow: 0 0 0 2px #fff inset; }
+.rec-box { display: grid; gap: 8px; background: var(--water); border-radius: 14px; padding: 10px 12px; } .rec-box p { margin: 0; font-size: 14px; line-height: 1.5; word-break: keep-all; }
+.rec-level { height: 8px; border-radius: 99px; background: rgba(31,42,55,.14); overflow: hidden; } .rec-level i { display: block; height: 100%; width: 0; background: #2c7a3c; transition: width .06s; }
+.rec-btns { display: flex; gap: 8px; flex-wrap: wrap; } .btn-s.rec { color: #b3271e; } .btn-s.rec.on { background: #c8352b; color: #fff; }
 .kid-chip.mine { background: #ffe3ee; box-shadow: inset 0 0 0 2px var(--pink); }
 .score-box { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: #fff1c9; border-radius: 16px; padding: 12px 14px; }
 .score-box .big-num { font-family: var(--display); font-size: 34px; color: var(--pink); font-variant-numeric: tabular-nums; }
