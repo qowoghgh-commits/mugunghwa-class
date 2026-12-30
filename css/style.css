@@ -145,6 +145,13 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .btns .big { grid-column: 1 / -1; }
 .plain { font: inherit; font-family: var(--display); font-size: 16px; color: var(--ink); background: var(--paper-2); border: 2.5px solid var(--ink); border-radius: 14px; padding: 10px; cursor: pointer; }
+.roster-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.roster-head input { font: inherit; font-size: 14px; width: 190px; min-width: 0; border: 0; border-bottom: 2px dashed rgba(31,42,55,.35); background: transparent; color: var(--ink); padding: 3px 2px; }
+#records { z-index: 20; background: rgba(31,42,55,.45); }
+.record-tools { display: flex; gap: 8px; flex-wrap: wrap; } .record-tools select { margin-left: auto; max-width: 100%; font: inherit; font-size: 15px; color: var(--ink); background: var(--paper); border: 2.5px solid var(--ink); border-radius: 12px; padding: 5px 8px; }
+.record-body { max-height: max(130px, calc(100vh - 375px)); overflow-y: auto; }
+.round { border-bottom: 1.5px solid rgba(31,42,55,.15); padding: 9px 2px; } .round summary { cursor: pointer; word-break: keep-all; } .round summary b { font-family: var(--display); font-weight: 400; }
+#records .btns button:disabled { opacity: .45; cursor: default; }
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--muted); text-decoration: underline; cursor: pointer; }
 a { color: var(--pink); }
 
@@ -188,7 +195,7 @@ a { color: var(--pink); }
 .rank td.n { font-family: var(--display); font-size: 18px; }
 .rank .pass { color: var(--leaf); font-weight: 700; }
 .rank .out { color: var(--alert); }
-.rank-wrap { max-height: max(140px, calc(100vh - 550px)); overflow-y: auto; }
+.rank-wrap { max-height: max(120px, calc(100vh - 580px)); overflow-y: auto; }
 .rank tr.more { display: none; } .rank.all tr.more { display: table-row; }
 
 .ava { display: block; width: 92px; height: 92px; margin-bottom: -10px; }
