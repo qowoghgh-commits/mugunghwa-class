@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>무궁화 교실 · 선생님</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="vignette"></div>
+
+<div class="hud" id="hud" hidden>
+  <div class="hud-row">
+    <div class="chip">
+      <span class="timer" id="timer">1:30</span>
+      <span><span class="lbl">방</span><span id="hCode">----</span></span>
+      <span><span class="lbl">생존</span><span id="sAlive">0</span></span>
+      <span><span class="lbl">통과</span><span id="sPass">0</span></span>
+      <span><span class="lbl">탈락</span><span id="sOut">0</span></span>
+    </div>
+    <div class="tools">
+      <button class="btn-s" id="namesBtn" type="button">이름 숨기기</button>
+      <button class="btn-s" id="muteBtn" type="button" aria-pressed="false">소리 켬</button>
+      <details class="cfg"><summary class="btn-s">설정</summary><div class="cfg-box">
+        <button class="btn-s" id="qBtn" type="button">화질: 자동</button>
+        <span>화면 속도 <b id="fps">-- fps</b></span>
+      </div></details>
+      <button class="btn-s danger" id="endBtn" type="button">게임 끝내기</button>
+    </div>
+  </div>
+  <div class="song" id="song"></div>
+  <div class="alert" id="alert">멈춰요!</div>
+  <div class="popup" id="popup"></div>
+  <div class="bottom"><span class="toast" id="toast"></span></div>
+</div>
+<div id="countdown" hidden></div>
+
+<!-- Firebase is not set up yet -->
+<section id="setup" class="overlay" hidden>
+  <div class="panel">
+    <p class="eyebrow">처음 한 번만</p>
+    <h2>Firebase 연결이 필요해요</h2>
+    <p class="lead"><code>js/config.js</code> 파일에 Firebase 웹 앱 설정값을 넣어야 방을 만들 수 있어요.</p>
+    <p class="err" id="setupErr"></p>
+  </div>
+</section>
+
+<!-- Connecting -->
+<section id="loading" class="overlay">
+  <div class="panel"><h2>연결하는 중…</h2><p class="err" id="loadErr"></p></div>
+</section>
+
+<!-- Lobby -->
+<section id="lobby" class="overlay" hidden>
+  <div class="panel lobby">
+    <div class="lobby-cols">
+    <div class="lobby-col">
+    <div class="room-head">
+      <div>
+        <p class="eyebrow">학생들은 이 주소에 들어와 방 번호를 넣어요</p>
+        <div class="code-big" id="code">----</div>
+        <p class="join-url" id="joinUrl"></p>
+      </div>
+      <div id="qr" aria-label="참가 주소 QR 코드"></div>
+    </div>
+    <div>
+      <h3>들어온 학생 <span id="count">0</span>명</h3>
+      <div class="roster" id="roster"><span class="empty">아직 아무도 없어요. 학생들이 들어오면 여기에 이름이 나와요.</span></div>
+    </div>
+    </div>
+    <div class="lobby-col">
+    <div class="opts">
+      <fieldset class="maps">
+        <legend>맵 고르기</legend>
+        <div class="map-grid">
+          <label class="map-card"><input type="radio" name="map" value="school" checked><span><b>🏫 학교 운동장</b><small>기본 맵</small></span></label>
+          <label class="map-card"><input type="radio" name="map" value="winter"><span><b>❄️ 눈 덮인 마을</b><small>얼음길, 쭉 미끄러져요</small></span></label>
+          <label class="map-card"><input type="radio" name="map" value="beach"><span><b>🏖️ 바닷가</b><small>모래성과 비치볼</small></span></label>
+          <label class="map-card"><input type="radio" name="map" value="space"><span><b>🚀 우주 정거장</b><small>덤블링이 높이 떠요</small></span></label>
+        </div>
+      </fieldset>
+      <fieldset><legend>제한 시간</legend><div class="seg">
+        <label><input type="radio" name="time" value="60"><span>60초</span></label>
+        <label><input type="radio" name="time" value="90" checked><span>90초</span></label>
+        <label><input type="radio" name="time" value="120"><span>120초</span></label>
+      </div></fieldset>
+      <fieldset><legend>장애물·아이템</legend><div class="seg">
+        <label><input type="radio" name="items" value="on" checked><span>켜기</span></label>
+        <label><input type="radio" name="items" value="off"><span>끄기</span></label>
+      </div></fieldset>
+      <fieldset><legend>술래 소리</legend><div class="seg">
+        <label><input type="radio" name="voice" value="voice" checked><span>목소리</span></label>
+        <label><input type="radio" name="voice" value="melody"><span>멜로디</span></label>
+      </div></fieldset>
+      <p class="note" id="voiceNote">한국어 목소리를 찾는 중이에요.</p>
+      <fieldset><legend>배경음악</legend><div class="seg">
+        <label><input type="radio" name="bgm" value="on" checked><span>켜기</span></label>
+        <label><input type="radio" name="bgm" value="off"><span>끄기</span></label>
+      </div></fieldset>
+    </div>
+    <p class="tip"><b>안내</b>술래 목소리와 배경음악은 이 선생님 화면에서 나와요. 교실 스피커에 연결해 주세요. 학생 기기에서는 효과음만 나요.</p>
+    <div class="room-tools">
+      <button id="newRoomBtn" class="linkish" type="button">새 방 만들기</button>
+      <button id="closeRoomBtn" class="linkish" type="button">방 닫기</button>
+    </div>
+    </div>
+    </div>
+    <div class="lobby-foot">
+      <p class="err" id="lobbyErr"></p>
+      <button id="startBtn" class="big" type="button" disabled>학생이 들어오면 시작할 수 있어요</button>
+    </div>
+  </div>
+</section>
+
+<!-- Results -->
+<section id="results" class="overlay" hidden>
+  <div class="panel wide">
+    <p class="eyebrow">이번 판 결과</p>
+    <h2 id="resHead">결과</h2>
+    <div class="podium" id="podium"></div>
+    <div class="rank-wrap"><table class="rank" id="rankTable"><thead><tr><th>순위</th><th>이름</th><th>결과</th><th>점수</th><th>걸린 시간</th></tr></thead><tbody id="rankBody"></tbody></table></div>
+    <button id="allRanksBtn" class="linkish" type="button" hidden>전체 순위 보기</button>
+    <div class="btns">
+      <button id="againBtn" class="big" type="button">같은 학생들과 다시 하기</button>
+      <button id="toLobbyBtn" class="plain" type="button">설정 바꾸기</button>
+      <button id="closeRoomBtn2" class="plain" type="button">방 닫기</button>
+    </div>
+  </div>
+</section>
+
+<!-- Are you sure? -->
+<section id="confirm" class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfText" hidden>
+  <div class="panel">
+    <h2 id="cfTitle"></h2>
+    <p class="lead" id="cfText"></p>
+    <div class="btns">
+      <button id="cfNo" class="plain" type="button">취소</button>
+      <button id="cfYes" class="danger-fill" type="button"></button>
+    </div>
+  </div>
+</section>
+
+<section id="closed" class="overlay" hidden>
+  <div class="panel"><h2>방을 닫았어요</h2><p class="lead">학생 화면도 함께 끝났어요.</p><button class="big" type="button" onclick="location.reload()">새 방 만들기</button></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="js/net.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/host.js"></script>
+</body>
+</html>
