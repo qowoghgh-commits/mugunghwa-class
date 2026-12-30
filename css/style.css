@@ -53,7 +53,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .subrow { align-self: center; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .dist, .fxchip { font-family: var(--display); font-size: 14px; background: rgba(255,250,240,.88); border-radius: 10px; padding: 3px 10px; font-variant-numeric: tabular-nums; }
 .fxchip { background: var(--ink); color: var(--paper); }
-.alert { align-self: center; font-family: var(--display); font-size: clamp(32px, 6vw, 46px); line-height: 1.1; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; opacity: 0; transform: scale(.85); transition: opacity .12s, transform .12s; }
+.alert { align-self: center; margin-top: 13vh; font-family: var(--display); font-size: clamp(32px, 6vw, 46px); line-height: 1.1; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; opacity: 0; transform: scale(.85); transition: opacity .12s, transform .12s; }
 .alert.on { opacity: 1; transform: scale(1); }
 .alert.go { color: #7dff96; }
 .mission:not([hidden]) ~ .alert { display: none; }
@@ -257,7 +257,7 @@ a { color: var(--pink); }
   .hud .chip { font-size: 14px; gap: 8px; padding: 4px 10px; }
   .hud .timer { font-size: 17px; }
   .hud .subrow { align-self: flex-start; }
-  .hud .alert { position: absolute; bottom: 60px; left: 50%; font-size: 28px; transform: translateX(-50%) scale(.85); }
+  .hud .alert { position: absolute; margin: 0; bottom: 60px; left: 50%; font-size: 28px; transform: translateX(-50%) scale(.85); }
   .hud .alert.on { transform: translateX(-50%); }
   .overlay .panel { gap: 10px; }
   .hud .mission { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); font-size: 15px; padding: 2px 12px; white-space: nowrap; }
