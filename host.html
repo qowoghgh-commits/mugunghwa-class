@@ -93,10 +93,20 @@
         <label><input type="radio" name="items" value="off"><span>끄기</span></label>
       </div></fieldset>
       <fieldset><legend>술래 소리</legend><div class="seg">
-        <label><input type="radio" name="voice" value="voice" checked><span>목소리</span></label>
+        <label><input type="radio" name="voice" value="rec"><span>직접 녹음</span></label>
+        <label><input type="radio" name="voice" value="voice" checked><span>기계 목소리</span></label>
         <label><input type="radio" name="voice" value="melody"><span>멜로디</span></label>
       </div></fieldset>
       <p class="note" id="voiceNote">한국어 목소리를 찾는 중이에요.</p>
+      <div class="rec-box" id="recBox" hidden>
+        <p id="recMsg" aria-live="polite"></p>
+        <div class="rec-level"><i id="recLevel"></i></div>
+        <div class="rec-btns">
+          <button id="recBtn" class="btn-s rec" type="button">● 녹음하기</button>
+          <button id="recPlay" class="btn-s" type="button">▶ 들어 보기</button>
+          <button id="recDel" class="btn-s" type="button">지우기</button>
+        </div>
+      </div>
       <fieldset><legend>배경음악</legend><div class="seg">
         <label><input type="radio" name="bgm" value="on" checked><span>켜기</span></label>
         <label><input type="radio" name="bgm" value="off"><span>끄기</span></label>
@@ -156,6 +166,9 @@
 <script src="js/config.js"></script>
 <script src="js/net.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/voice.js"></script>
 <script src="js/host.js"></script>
 </body>
 </html>

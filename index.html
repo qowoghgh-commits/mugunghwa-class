@@ -84,7 +84,15 @@
   <div class="panel">
     <p class="eyebrow">방 <span id="wCode"></span></p>
     <h2 id="wTitle">선생님이 시작하기를 기다려요</h2>
-    <div class="me-card" id="meCard"></div>
+    <div class="me-card">
+      <img id="meImg" alt="내 캐릭터">
+      <div class="me-edit">
+        <b id="meName"></b>
+        <div class="pick"><span>머리</span><button type="button" data-look="hair" data-dir="-1" aria-label="이전 머리">◀</button><em id="lkHair"></em><button type="button" data-look="hair" data-dir="1" aria-label="다음 머리">▶</button></div>
+        <div class="pick"><span>옷</span><button type="button" data-look="outfit" data-dir="-1" aria-label="이전 옷">◀</button><em id="lkOutfit"></em><button type="button" data-look="outfit" data-dir="1" aria-label="다음 옷">▶</button></div>
+        <div class="swatches" id="lkColors" role="group" aria-label="옷 색"></div>
+      </div>
+    </div>
     <p class="lead" id="wSub">지금 들어온 친구들이에요.</p>
     <div class="roster" id="wRoster"></div>
     <p class="tip"><b>조작</b>왼쪽 화면을 밀면 걸어요(끝까지 밀면 달리기). 키보드는 W A S D와 Shift. 오른쪽 버튼으로 포즈와 덤블링을 해요.</p>
@@ -116,6 +124,8 @@
 <script src="js/config.js"></script>
 <script src="js/net.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/scenery.js"></script>
 <script src="js/play.js"></script>
 </body>
 </html>

@@ -4,7 +4,9 @@
 
 - `index.html` 학생 화면 (방 번호 + 이름 입력)
 - `host.html` 선생님 화면 (방 만들기, 맵·규칙 설정, 시작, 결과)
-- `js/engine.js` 3D 세상(맵, 캐릭터, 술래, 효과)
+- `js/engine.js` 3D 세상의 바탕(화면, 움직임, 효과음)
+- `js/characters.js` 학생 캐릭터와 술래, `js/scenery.js` 배경·장애물·아이템
+- `js/voice.js` 술래 목소리 녹음 (녹음은 선생님 컴퓨터에만 저장돼요)
 - `js/host.js` 선생님 화면 동작, `js/play.js` 학생 화면 동작
 - `js/config.js` Firebase 연결 설정 ← **처음 한 번 채워야 해요**
 - `database.rules.json` Firebase 보안 규칙
