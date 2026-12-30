@@ -13,7 +13,7 @@ const approach = (o, key, target, k) => { o[key] += (target - o[key]) * k; };
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 MG.util = { $, rand, pick, clamp, ease, lerpAngle, approach, mulberry32 };
 
-const C = MG.C = { START_Z: 36, FINISH_Z: -30, DOLL_Z: -40, HALF_W: 14.2, KID_R: 0.4, WALK: 4, RUN: 7.5, MOVE_LIMIT: 0.3, GRACE: 0.35, POSE_SWITCH: 0.25, TUMBLE_SPEED: 4 };
+const C = MG.C = { START_Z: 70, FINISH_Z: -30, DOLL_Z: -40, HALF_W: 14.2, KID_R: 0.4, WALK: 3.4, RUN: 6, MOVE_LIMIT: 0.3, GRACE: 0.35, POSE_SWITCH: 0.25, TUMBLE_SPEED: 4 };
 MG.SYL = ['무', '궁', '화', '꽃', '이', '피', '었', '습', '니', '다'];
 MG.NOTES = [659, 659, 659, 587, 659, 784, 784, 659, 587, 523];
 MG.POSES = {
@@ -48,8 +48,8 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x7fa86a, 0.78); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1d6, 0.82);
-sun.position.set(-22, 42, 26); sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 55, bottom: -55, near: 1, far: 130 });
+sun.position.set(-22, 42, 43); sun.target.position.set(0, 0, 17); sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 72, bottom: -72, near: 1, far: 170 });
 scene.add(sun); scene.add(sun.target);
 Object.assign(MG, { renderer, scene, camera });
 
@@ -102,11 +102,11 @@ function trackTex(id, color) {
   if (id === 'winter') { g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 3; for (let i = 0; i < 46; i++) { const x = R() * 512, y = R() * 1024; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 30, y - 20, x + 40 + R() * 40, y - 60 - R() * 40); g.stroke(); } }
   if (id === 'beach') { g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 6; for (let y = 20; y < 1024; y += 52) { g.beginPath(); for (let x = -10; x < 530; x += 10) g.lineTo(x, y + Math.sin(x / 34 + y) * 7); g.stroke(); } }
   if (id === 'space') { g.strokeStyle = 'rgba(190,170,255,.3)'; g.lineWidth = 3; for (let x = 0; x <= 512; x += 128) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 1024); g.stroke(); } for (let y = 0; y <= 1024; y += 86) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); } }
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.wrapT = THREE.RepeatWrapping; t.repeat.y = 132 / 98; return t;
 }
 function addSnow() {
-  const n = 900, pos = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { pos[i * 3] = rand(-45, 45); pos[i * 3 + 1] = rand(0, 30); pos[i * 3 + 2] = rand(-70, 55); }
+  const n = 1150, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { pos[i * 3] = rand(-45, 45); pos[i * 3 + 1] = rand(0, 30); pos[i * 3 + 2] = rand(-70, 90); }
   const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.beginPath(); g.arc(16, 16, 14, 0, 7); g.fill();
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   snowPts = W(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.34, map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })));
@@ -127,10 +127,10 @@ MG.buildMap = function (id) {
   scene.fog = new THREE.Fog(MAP.sky, MAP.fog[0] * MG.fogScale, MAP.fog[1] * MG.fogScale);
   hemi.color.setHex(MAP.hemi[0]); hemi.groundColor.setHex(MAP.hemi[1]); hemi.intensity = MAP.hemi[2];
   sun.intensity = MAP.sun;
-  const ground = W(new THREE.Mesh(new THREE.PlaneGeometry(300, 300), mat(MAP.ground)));
+  const ground = W(new THREE.Mesh(new THREE.PlaneGeometry(320, 360), mat(MAP.ground)));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
-  const track = W(new THREE.Mesh(new THREE.PlaneGeometry(31, 98), new THREE.MeshLambertMaterial({ map: trackTex(id, MAP.track) })));
-  track.rotation.x = -Math.PI / 2; track.position.set(0, 0.01, -3); track.receiveShadow = true;
+  const track = W(new THREE.Mesh(new THREE.PlaneGeometry(31, 132), new THREE.MeshLambertMaterial({ map: trackTex(id, MAP.track) })));
+  track.rotation.x = -Math.PI / 2; track.position.set(0, 0.01, 14); track.receiveShadow = true;
   W(box(30, 0.02, 0.5, mat(0xffffff))).position.set(0, 0.03, C.START_Z);
   // finish line on the ground only, so nothing hides the 술래's face
   const fin = W(new THREE.Mesh(new THREE.PlaneGeometry(30, 3), new THREE.MeshBasicMaterial({ map: CHECKER })));
@@ -145,11 +145,11 @@ MG.buildMap = function (id) {
     W(new THREE.Mesh(new THREE.PlaneGeometry(4, 2.2), new THREE.MeshBasicMaterial({ map: textTex('도착', MAP.banner, '#ffffff', 256, 140), side: THREE.DoubleSide }))).position.set(sx + (sx > 0 ? 2 : -2), 5.3, C.FINISH_Z);
   }
   const fenceMat = id === 'space' ? glow(MAP.fence) : mat(MAP.fence);
-  const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.17, 1.3, 10), fenceMat, 104);
+  const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.17, 1.3, 10), fenceMat, 140);
   let pi = 0; const tmp = new THREE.Object3D();
-  for (const sx of [-16, 16]) for (let z = -50; z <= 52 && pi < 104; z += 2) { tmp.position.set(sx, 0.6, z); tmp.updateMatrix(); posts.setMatrixAt(pi++, tmp.matrix); }
+  for (const sx of [-16, 16]) for (let z = -50; z <= 86 && pi < 140; z += 2) { tmp.position.set(sx, 0.6, z); tmp.updateMatrix(); posts.setMatrixAt(pi++, tmp.matrix); }
   posts.count = pi; W(posts);
-  for (const sx of [-16, 16]) for (const y of [0.45, 0.95]) W(box(0.12, 0.12, 102, fenceMat)).position.set(sx, y, 1);
+  for (const sx of [-16, 16]) for (const y of [0.45, 0.95]) W(box(0.12, 0.12, 136, fenceMat)).position.set(sx, y, 18);
   MG.decorate(id);
   if (renderer.shadowMap.enabled) worldGroup.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); });
 };
@@ -162,9 +162,9 @@ MG.placeCourse = function (seed, on) {
   if (!on) return;
   const R = mulberry32(seed || 1), rr = (a, b) => a + R() * (b - a);
   const kinds = MG.MAP.obstacles;
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < 17; i++) {
     for (let tries = 0; tries < 25; tries++) {
-      const x = rr(-12.5, 12.5), z = rr(-25, 30), kind = kinds[(R() * kinds.length) | 0], rot = rr(0, 6);
+      const x = rr(-12.5, 12.5), z = rr(-25, C.START_Z - 6), kind = kinds[(R() * kinds.length) | 0], rot = rr(0, 6);
       if (MG.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < 4)) continue;
       const o = MG.makeObstacle(kind);
       o.g.position.set(x, 0, z); o.g.rotation.y = kind === 'vault' ? 0 : rot; courseGroup.add(o.g);
@@ -172,9 +172,9 @@ MG.placeCourse = function (seed, on) {
       break;
     }
   }
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 14; i++) {
     for (let tries = 0; tries < 25; tries++) {
-      const x = rr(-12.5, 12.5), z = rr(-24, 30);
+      const x = rr(-12.5, 12.5), z = rr(-24, C.START_Z - 6);
       if (MG.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 1.6)) continue;
       if (MG.items.some((it) => Math.hypot(it.x - x, it.z - z) < 3.5)) continue;
       const m = MG.makePouch(); m.position.set(x, 1, z); courseGroup.add(m);

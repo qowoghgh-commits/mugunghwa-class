@@ -19,12 +19,12 @@ H.set = function (level, seed) {
   if (!n) return;
   const R = mulberry32((seed || 1) + 99), lanes = [];
   // lanes across the track, spread out and away from standing obstacles
-  const lane = () => { let best = 0, bs = -1; for (let k = 0; k < 40; k++) { const z = -22 + R() * 46; const s = Math.min(...lanes.map((q) => Math.abs(q - z) / 2.2), ...MG.obstacles.map((o) => Math.abs(o.z - z) - o.r), 6); if (s > bs) { bs = s; best = z; } } lanes.push(best); return best; };
-  if (H.kind === 'school') for (let i = 0; i < n * 2; i++) {
+  const lane = () => { let best = 0, bs = -1; for (let k = 0; k < 40; k++) { const z = -22 + R() * (MG.C.START_Z + 10); const s = Math.min(...lanes.map((q) => Math.abs(q - z) / 2.2), ...MG.obstacles.map((o) => Math.abs(o.z - z) - o.r), 6); if (s > bs) { bs = s; best = z; } } lanes.push(best); return best; };
+  if (H.kind === 'school') for (let i = 0; i < n * 3; i++) {
     const m = K.caster(new THREE.Mesh(ballGeo, paint)), r = 0.95; m.scale.setScalar(r); group.add(m);
     H.list.push({ m, r, z: lane(), speed: (n > 1 ? 6.5 : 4.5) + R() * 2, off: R() * 50, x: 0 });
   }
-  if (H.kind === 'space') for (let i = 0; i < n * 2; i++) {
+  if (H.kind === 'space') for (let i = 0; i < n * 3; i++) {
     const z = lane(), left = i % 2 === 0, x0 = left ? -14.4 : -1.5, x1 = left ? 1.5 : 14.4, g = new THREE.Group(); g.position.z = z;
     for (const x of [x0, x1]) { const p = K.caster(new THREE.Mesh(postGeo, paint)); p.position.x = x; g.add(p); }
     const beam = new THREE.Group(); for (const y of [0.65, 1.25]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, x1 - x0, 8), new THREE.MeshBasicMaterial({ color: 0xff5f8f, transparent: true, fog: false })); b.rotation.z = Math.PI / 2; b.position.set((x0 + x1) / 2, y, 0); beam.add(b); }
@@ -32,13 +32,13 @@ H.set = function (level, seed) {
     H.list.push({ g, beam, z, x0, x1, on: false, off: R() * 4, period: n > 1 ? 3.2 : 4.2, duty: n > 1 ? 0.58 : 0.48 });
   }
   if (H.kind === 'beach') {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 92), new THREE.MeshBasicMaterial({ color: 0x5cc6ea, transparent: true, opacity: 0.55, depthWrite: false })), f = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 92), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }));
-    for (const q of [m, f]) { q.rotation.x = -Math.PI / 2; q.position.z = -3; group.add(q); }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 128), new THREE.MeshBasicMaterial({ color: 0x5cc6ea, transparent: true, opacity: 0.55, depthWrite: false })), f = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 128), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }));
+    for (const q of [m, f]) { q.rotation.x = -Math.PI / 2; q.position.z = 15; group.add(q); }
     m.position.y = 0.055; f.position.y = 0.065;
     H.wave = { m, f, reach: n > 1 ? 24 : 15, period: n > 1 ? 8 : 10, front: -16 };
   }
   if (H.kind === 'winter') {
-    const pos = new Float32Array(140 * 6); for (let i = 0; i < 140; i++) { const x = (R() - 0.5) * 34, y = 0.3 + R() * 6, z = -40 + R() * 82; pos.set([x, y, z, x + 1.8, y, z], i * 6); }
+    const pos = new Float32Array(200 * 6); for (let i = 0; i < 200; i++) { const x = (R() - 0.5) * 34, y = 0.3 + R() * 6, z = -40 + R() * 122; pos.set([x, y, z, x + 1.8, y, z], i * 6); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     H.streaks = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })); H.streaks.visible = false; H.streaks.frustumCulled = false; group.add(H.streaks);
     H.wind = { period: n > 1 ? 6 : 8, len: n > 1 ? 2.8 : 2.2, force: n > 1 ? 4.2 : 2.8 };

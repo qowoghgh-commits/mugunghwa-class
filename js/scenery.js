@@ -54,11 +54,11 @@ function hedge(leaf, snow) {
 }
 function bunting(cols, y) {
   for (const sx of [-16.6, 16.6]) {
-    for (let z = -45; z <= 45; z += 15) cyl(0xffffff, [sx, y / 2, z], 0.09, y);
-    for (let i = 0; i < 60; i++) { const z = -44.2 + i * 1.5, u = ((z + 45) % 15) / 15, h = y - 0.1 - Math.sin(u * PI) * 0.9; add(FLAG, cols[i % cols.length], [sx, h - 0.3, z], [0.36, 0.65, 0.12], [PI, 0, 0]); }
+    for (let z = -45; z <= 75; z += 15) cyl(0xffffff, [sx, y / 2, z], 0.09, y);
+    for (let i = 0; i < 80; i++) { const z = -44.2 + i * 1.5, u = ((z + 45) % 15) / 15, h = y - 0.1 - Math.sin(u * PI) * 0.9; add(FLAG, cols[i % cols.length], [sx, h - 0.3, z], [0.36, 0.65, 0.12], [PI, 0, 0]); }
   }
 }
-function tufts(n, cols, minX, maxX) { for (let i = 0; i < n; i++) { const x = (i % 2 ? 1 : -1) * rr(minX, maxX), z = rr(-55, 55), c = one(cols), s = rr(0.8, 1.4); for (let k = 0; k < 3; k++) L.push(ball(c, [x + (k - 1) * 0.28, 0.2 * s, z + (k % 2) * 0.2], 0.17 * s)); L.push(ball(0x5fa84f, [x, 0.08, z], [0.5 * s, 0.12, 0.4 * s])); } }
+function tufts(n, cols, minX, maxX) { for (let i = 0; i < n; i++) { const x = (i % 2 ? 1 : -1) * rr(minX, maxX), z = rr(-55, 92), c = one(cols), s = rr(0.8, 1.4); for (let k = 0; k < 3; k++) L.push(ball(c, [x + (k - 1) * 0.28, 0.2 * s, z + (k % 2) * 0.2], 0.17 * s)); L.push(ball(0x5fa84f, [x, 0.08, z], [0.5 * s, 0.12, 0.4 * s])); } }
 const hill = (c, x, z, w, h, d) => sph(c, [x, -h * 0.15, z], [w, h, d || w]);
 
 // ---------- 학교 운동장 ----------
@@ -73,7 +73,7 @@ function school() {
   for (let f = 0; f < 3; f++) for (let i = 0; i < 12; i++) { const x = i < 6 ? -28.5 + i * 3.9 : 9 + (i - 6) * 3.9; box(0xffffff, [x, 3.6 + f * 4, -82.4], [2.7, 2.6, 0.3]); box(0x8fd0f2, [x, 3.6 + f * 4, -82.2], [2.2, 2.1, 0.3]); box(0xffffff, [x, 3.6 + f * 4, -82.0], [0.16, 2.1, 0.2]); }
   box(0xb5764f, [0, 2.6, -79.9], [4.6, 5.2, 0.4]); sph(0xffd97a, [0, 5.2, -79.8], [2.3, 1.2, 0.3]); box(0xffffff, [0, 2.6, -79.6], [0.18, 5, 0.2]);
   for (const s of [-1, 1]) box(0xffffff, [s * 3.4, 3.6, -79], [0.8, 7.2, 0.8]); box(trim, [0, 7.4, -79.2], [8.4, 0.8, 2]);
-  for (const [x, z, s] of [[-13, -52, 1.9], [13, -52, 1.9], [-21, -60, 1.6], [21, -60, 1.7], [-31, -66, 2], [31, -66, 2], [-24, -36, 1.5], [24, -38, 1.6], [-33, -22, 1.8], [34, -26, 1.7], [-25, -8, 1.4], [38, -6, 1.9], [-36, 8, 1.8], [26, 34, 1.5], [-24, 40, 1.6], [36, 24, 1.8], [-34, 26, 1.7], [30, 50, 1.8], [-32, 56, 1.9]]) roundTree(x, z, s, one([0x5cb85c, 0x6cc56a, 0x4fae62]), 0x93db7f);
+  for (const [x, z, s] of [[-13, -52, 1.9], [13, -52, 1.9], [-21, -60, 1.6], [21, -60, 1.7], [-31, -66, 2], [31, -66, 2], [-24, -36, 1.5], [24, -38, 1.6], [-33, -22, 1.8], [34, -26, 1.7], [-25, -8, 1.4], [38, -6, 1.9], [-36, 8, 1.8], [26, 34, 1.5], [-24, 40, 1.6], [36, 24, 1.8], [-34, 26, 1.7], [30, 50, 1.8], [-32, 56, 1.9], [25, 66, 1.5], [-24, 72, 1.7], [36, 78, 1.9], [-35, 86, 1.8], [27, 90, 1.7]]) roundTree(x, z, s, one([0x5cb85c, 0x6cc56a, 0x4fae62]), 0x93db7f);
   hedge(0x55ad5e);
   // slide
   for (const s of [-1, 1]) { cyl(0xffd23f, [23 + s, 2, -18], 0.12, 4); cyl(0xffd23f, [23 + s, 2, -15.8], 0.12, 4); }
@@ -84,7 +84,7 @@ function school() {
   L.push(piece(CYL, 0x6fc3df, [-23, 3.9, 8], [0.13, 8.4, 0.13], [PI / 2, 0, 0])); for (const z of [6.2, 9.8]) { for (const s of [-1, 1]) cyl(0xbcc6d2, [-23, 2.4, z + s * 0.45], 0.035, 2.9); box(0xff9f45, [-23, 0.95, z], [0.6, 0.12, 1.2]); }
   // half-buried tyres and a ball
   ['0xff7f6e', '0xffd23f', '0x6cc56a', '0x4fa8e8', '0xb58be0'].forEach((c, i) => L.push(piece(new THREE.TorusGeometry(0.9, 0.3, 8, 16), +c, [21 + i * 1.6, 0.35, 12], 1, [0, PI / 2 - 0.2, 0])));
-  bunting([0xff7f8f, 0xffd23f, 0x6fc3df, 0x8ed081, 0xc79bea], 3.2); tufts(46, [0xff9fc0, 0xffe27a, 0xffffff, 0xc9a6f2], 18.5, 42); flush(true);
+  bunting([0xff7f8f, 0xffd23f, 0x6fc3df, 0x8ed081, 0xc79bea], 3.2); tufts(64, [0xff9fc0, 0xffe27a, 0xffffff, 0xc9a6f2], 18.5, 42); flush(true);
 }
 // ---------- 눈 마을 ----------
 const prism = (pts, d) => { const q = new THREE.Shape(); pts.forEach(([x, y], k) => k ? q.lineTo(x, y) : q.moveTo(x, y)); return new THREE.ExtrudeGeometry(q, { depth: d, bevelEnabled: false }); };
@@ -101,8 +101,8 @@ function winter() {
   for (const [x, h, r] of [[-95, 48, 38], [-52, 62, 44], [0, 46, 40], [48, 66, 46], [98, 50, 40]]) { cone(0xa9c3e0, [x, h / 2 - 4, -140], r, h); cone(0xffffff, [x, h * 0.79 - 4, -140], r * 0.43, h * 0.43); }
   flush();
   for (const [x, z, w, h] of [[-34, -70, 22, 7], [36, -74, 26, 8], [0, -96, 40, 10], [-44, -10, 16, 5], [46, 6, 18, 6], [-42, 44, 18, 5], [40, 50, 16, 5]]) hill(0xffffff, x, z, w, h);
-  [[-26, -40, 0xffc9a3], [27, -34, 0xbfe0c9], [-29, -12, 0xf7b7b7], [28, -4, 0xffe0a8], [-27, 18, 0xb9d4f2], [29, 28, 0xffc9a3]].forEach(([x, z, c]) => cottage(x, z, 1.35, c, x < 0 ? PI / 2 - 0.25 : -PI / 2 + 0.25)); cottage(-12, -66, 2.1, 0xffd9b8, 0.15); cottage(13, -68, 2, 0xc8dcf5, -0.15);
-  for (const [x, z, s] of [[-20, -52, 1.5], [20, -54, 1.6], [-34, -50, 2], [35, -52, 2], [-21, -26, 1.2], [21, -20, 1.2], [-37, -26, 1.8], [38, -18, 1.9], [-21, 4, 1.1], [22, 12, 1.3], [-37, 6, 1.7], [38, 18, 1.7], [-22, 34, 1.3], [22, 42, 1.4], [-34, 32, 1.9], [36, 40, 1.8]]) pine(x, z, s, true);
+  [[-26, -40, 0xffc9a3], [27, -34, 0xbfe0c9], [-29, -12, 0xf7b7b7], [28, -4, 0xffe0a8], [-27, 18, 0xb9d4f2], [29, 28, 0xffc9a3], [-28, 54, 0xffe0a8], [29, 62, 0xb9d4f2]].forEach(([x, z, c]) => cottage(x, z, 1.35, c, x < 0 ? PI / 2 - 0.25 : -PI / 2 + 0.25)); cottage(-12, -66, 2.1, 0xffd9b8, 0.15); cottage(13, -68, 2, 0xc8dcf5, -0.15);
+  for (const [x, z, s] of [[-20, -52, 1.5], [20, -54, 1.6], [-34, -50, 2], [35, -52, 2], [-21, -26, 1.2], [21, -20, 1.2], [-37, -26, 1.8], [38, -18, 1.9], [-21, 4, 1.1], [22, 12, 1.3], [-37, 6, 1.7], [38, 18, 1.7], [-22, 34, 1.3], [22, 42, 1.4], [-34, 32, 1.9], [36, 40, 1.8], [21, 52, 1.2], [-21, 66, 1.3], [-37, 70, 1.9], [22, 76, 1.4], [38, 80, 1.9], [-23, 86, 1.6]]) pine(x, z, s, true);
   // igloo, pond and a sledge
   sph(0xeaf4ff, [22.5, 0.2, -44], [3.4, 3, 3.4]); sph(0xd3e6fa, [20.2, 0.5, -42.4], [1.3, 1.4, 1.3]); sph(0x4a6078, [19.5, 0.55, -41.7], [0.75, 0.9, 0.5], [0, -0.8, 0]);
   add(new THREE.CylinderGeometry(1, 1, 1, 26), 0xbfe3f7, [-23, 0.05, 27], [5, 0.12, 4]); L.push(piece(new THREE.TorusGeometry(1, 0.09, 6, 26), 0xffffff, [-23, 0.1, 27], [5, 4, 2], [PI / 2, 0, 0]));
@@ -110,7 +110,7 @@ function winter() {
   hedge(0x6aa98b, true); flush(true);
   // string lights
   const cols = [0xff7f8f, 0xffd23f, 0x7fe0a0, 0x7fc8ff];
-  for (const sx of [-16.6, 16.6]) { for (let z = -45; z <= 45; z += 15) cyl(0x8a5f45, [sx, 1.6, z], 0.1, 3.2); for (let i = 0; i < 60; i++) { const z = -44.2 + i * 1.5, u = ((z + 45) % 15) / 15; L.push(ball(cols[i % 4], [sx, 3 - Math.sin(u * PI) * 0.9, z], 0.2)); } }
+  for (const sx of [-16.6, 16.6]) { for (let z = -45; z <= 75; z += 15) cyl(0x8a5f45, [sx, 1.6, z], 0.1, 3.2); for (let i = 0; i < 80; i++) { const z = -44.2 + i * 1.5, u = ((z + 45) % 15) / 15; L.push(ball(cols[i % 4], [sx, 3 - Math.sin(u * PI) * 0.9, z], 0.2)); } }
   const m = new THREE.Mesh(merge(L), new THREE.MeshBasicMaterial({ vertexColors: true })); L = []; K.W(m); K.snow();
 }
 // ---------- 바닷가 ----------
@@ -136,8 +136,8 @@ function beach() {
   hill(0xb9ada0, -40, -78, 8, 4); for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(1.75 - i * 0.16, 1.92 - i * 0.16, 2.5, 18), i % 2 ? 0xff6f61 : 0xffffff, [-40, 3.4 + i * 2.5, -78]); cyl(0x4a6078, [-40, 17.4, -78], 1.5, 0.4); cyl(0xfff0a6, [-40, 18.5, -78], 0.9, 1.9); sph(0xff6f61, [-40, 19.5, -78], [1.3, 0.9, 1.3]);
   // huts
   [[24, -56, 0xffb3a6], [33, -60, 0x9adfd2], [42, -56, 0xffe08a]].forEach(([x, z, c]) => { box(c, [x, 2.2, z], [5, 4.4, 5]); for (let i = -2; i <= 2; i += 2) box(0xffffff, [x + i * 0.95, 2.2, z + 2.52], [0.85, 4.4, 0.06]); cone(shade(c, 0.82), [x, 5.7, z], 4.4, 2.8, [0, PI / 4, 0]); box(0x8a6a52, [x, 1.4, z + 2.6], [1.5, 2.8, 0.12]); });
-  for (const [x, z, s, l] of [[-14, -53, 1.6, -1], [15, -54, 1.5, 1], [21, -40, 1.3, 1], [30, -36, 1.6, -1], [22, -20, 1.2, 0.6], [37, -22, 1.7, 1], [21, 2, 1.25, 1], [34, 6, 1.6, -1], [23, 24, 1.3, 0.7], [36, 30, 1.7, 1], [22, 44, 1.4, -0.6], [-18.6, 36, 1.1, 0.6]]) palmTree(x, z, s, l);
-  parasol(23, -30, 0xff7f8f, 0xffffff); parasol(29, -12, 0xffd23f, 0xffffff); parasol(24, 12, 0x6fc3df, 0xffffff); parasol(29, 20, 0x8ed081, 0xffffff); parasol(25, 34, 0xc79bea, 0xffffff);
+  for (const [x, z, s, l] of [[-14, -53, 1.6, -1], [15, -54, 1.5, 1], [21, -40, 1.3, 1], [30, -36, 1.6, -1], [22, -20, 1.2, 0.6], [37, -22, 1.7, 1], [21, 2, 1.25, 1], [34, 6, 1.6, -1], [23, 24, 1.3, 0.7], [36, 30, 1.7, 1], [22, 44, 1.4, -0.6], [34, 52, 1.6, 1], [22, 62, 1.3, 0.8], [36, 72, 1.7, -1], [23, 82, 1.5, 0.7], [-18.6, 36, 1.1, 0.6]]) palmTree(x, z, s, l);
+  parasol(23, -30, 0xff7f8f, 0xffffff); parasol(29, -12, 0xffd23f, 0xffffff); parasol(24, 12, 0x6fc3df, 0xffffff); parasol(29, 20, 0x8ed081, 0xffffff); parasol(25, 34, 0xc79bea, 0xffffff); parasol(27, 56, 0xff7f8f, 0xffffff); parasol(26, 72, 0x6fc3df, 0xffffff);
   [[20, -8, 0xff9f45], [20.9, -8.4, 0x4fc3c9], [21.8, -8.1, 0xff7f8f]].forEach(([x, z, c]) => { sph(c, [x, 1.7, z], [0.42, 1.9, 0.12], [0.12, 0, 0]); sph(0xffffff, [x, 1.7, z + 0.08], [0.08, 1.75, 0.1], [0.12, 0, 0]); });
   for (let i = 0; i < 16; i++) { const x = rr(18, 34), z = rr(-50, 50), c = one([0xff9f7a, 0xffc4dc, 0xfff6e6]); for (let k = 0; k < 5; k++) { const a = k / 5 * PI * 2; L.push(ball(c, [x + Math.cos(a) * 0.24, 0.07, z + Math.sin(a) * 0.24], [0.22, 0.07, 0.1], [0, -a, 0])); } }
   hedge(0x57b878); bunting([0xff7f8f, 0xffffff, 0x4fc3c9, 0xffd23f], 3.2); flush(true);
@@ -150,7 +150,7 @@ function space() {
   const ring = K.W(new THREE.Mesh(new THREE.RingGeometry(25, 34, 60), new THREE.MeshBasicMaterial({ color: 0xffe0b0, side: THREE.DoubleSide, transparent: true, opacity: 0.75, fog: false }))); ring.position.set(-62, 58, -150); ring.rotation.set(1.25, 0.25, 0);
   for (const [x, z, w, h] of [[-45, -95, 26, 9], [40, -100, 34, 11], [0, -115, 40, 8]]) hill(0x7c69b0, x, z, w, h); flush();
   // glass-roofed bases
-  [[-25, -36, 5], [27, -42, 6], [-31, -4, 6], [30, -6, 5], [-26, 28, 5], [31, 30, 6]].forEach(([x, z, r], i) => {
+  [[-25, -36, 5], [27, -42, 6], [-31, -4, 6], [30, -6, 5], [-26, 28, 5], [31, 30, 6], [-29, 58, 6], [28, 66, 5]].forEach(([x, z, r], i) => {
     cyl(0xe4e6f5, [x, 0.8, z], r, 1.6); cyl(one([0xff8fb3, 0x7fe0d0, 0xffd27a]), [x, 1.5, z], r * 1.03, 0.35); sph(0xaedcff, [x, 1.6, z], [r * 0.93, r * 0.78, r * 0.93]); sph(0xe6f6ff, [x - r * 0.3, 1.6 + r * 0.48, z + r * 0.42], [r * 0.2, r * 0.12, r * 0.1], [0, 0, 0.6]);
     const s = x < 0 ? 1 : -1; box(0x5a5f8a, [x + s * r * 0.98, 0.9, z], [0.5, 1.7, 1.6]); cyl(0xe4e6f5, [x, r * 0.8 + 2.3, z], 0.08, 1.6); L.push(ball(i % 2 ? 0xff6f8f : 0xffe27a, [x, r * 0.8 + 3.2, z], 0.28));
   });
@@ -160,10 +160,10 @@ function space() {
   // flying saucer
   sph(0xc9b6ff, [-14, 17, -66], [5, 1.1, 5]); sph(0x9ff0e4, [-14, 17.8, -66], [2.3, 1.9, 2.3]); for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; L.push(ball(i % 2 ? 0xffe27a : 0xff8fb3, [-14 + Math.cos(a) * 4.2, 16.7, -66 + Math.sin(a) * 4.2], 0.42)); }
   // crystals and craters
-  for (let i = 0; i < 20; i++) { const x = (i % 2 ? 1 : -1) * rr(19, 42), z = rr(-55, 55), c = one([0xff9fd0, 0x8fe8ff, 0xc9a6ff]); for (let k = 0; k < 3; k++) L.push(piece(new THREE.OctahedronGeometry(1), c, [x + (k - 1) * 0.7, 0.7 + (k % 2) * 0.5, z + (k % 2) * 0.4], [0.35, 1.1 + (k % 2) * 0.5, 0.35], [0, k, (k - 1) * -0.35])); }
-  for (let i = 0; i < 16; i++) { const x = (i % 2 ? 1 : -1) * rr(19, 44), z = rr(-55, 55), r = rr(1, 2.4); L.push(piece(new THREE.TorusGeometry(1, 0.22, 6, 20), 0x8474bd, [x, 0.05, z], [r, r, r * 0.9], [PI / 2, 0, 0])); sph(0x51458c, [x, 0.0, z], [r * 0.85, 0.06, r * 0.85]); }
+  for (let i = 0; i < 28; i++) { const x = (i % 2 ? 1 : -1) * rr(19, 42), z = rr(-55, 90), c = one([0xff9fd0, 0x8fe8ff, 0xc9a6ff]); for (let k = 0; k < 3; k++) L.push(piece(new THREE.OctahedronGeometry(1), c, [x + (k - 1) * 0.7, 0.7 + (k % 2) * 0.5, z + (k % 2) * 0.4], [0.35, 1.1 + (k % 2) * 0.5, 0.35], [0, k, (k - 1) * -0.35])); }
+  for (let i = 0; i < 16; i++) { const x = (i % 2 ? 1 : -1) * rr(19, 44), z = rr(-55, 90), r = rr(1, 2.4); L.push(piece(new THREE.TorusGeometry(1, 0.22, 6, 20), 0x8474bd, [x, 0.05, z], [r, r, r * 0.9], [PI / 2, 0, 0])); sph(0x51458c, [x, 0.0, z], [r * 0.85, 0.06, r * 0.85]); }
   hedge(0x5aa6a0); flush(true);
-  for (const sx of [-15.4, 15.4]) box(0x6ff0ff, [sx, 0.06, -3], [0.3, 0.1, 98]); for (let z = 30; z > -26; z -= 8) for (const sx of [-10, -5, 0, 5, 10]) box(0xb59bff, [sx, 0.03, z], [2.4, 0.03, 0.14]);
+  for (const sx of [-15.4, 15.4]) box(0x6ff0ff, [sx, 0.06, 14], [0.3, 0.1, 132]); for (let z = 62; z > -26; z -= 8) for (const sx of [-10, -5, 0, 5, 10]) box(0xb59bff, [sx, 0.03, z], [2.4, 0.03, 0.14]);
   const m = new THREE.Mesh(merge(L), new THREE.MeshBasicMaterial({ vertexColors: true })); L = []; K.W(m);
 }
 const MAPS = { school, winter, beach, space };

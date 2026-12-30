@@ -3,7 +3,7 @@
 (function () {
 'use strict';
 // list: every recording · rec: the one speaking now
-const V = window.VOICE = { list: [], rec: null, recording: false, MAX: 8, SECONDS: 8 };
+const V = window.VOICE = { list: [], rec: null, recording: false, MAX: 8, SECONDS: 6 };
 const SR = 24000, OLD = 'mg.voice1', INDEX = 'mg.voices', KEY = 'mg.voice.', N = 10;
 const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
 V.supported = () => !!(Offline && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -46,13 +46,13 @@ V.syllables = function (x) {
   return [first, ...cuts.map((i) => { while (i < n - 1 && !on(i)) i++; return i; })].map((i) => i / 100);
 };
 // ---------- Faster or slower without changing the pitch (WSOLA) ----------
-V.stretch = function (x, rate) {
-  if (Math.abs(rate - 1) < 0.01) return x;
-  const W = 960, H = 480, S = 260, out = new Float32Array(Math.ceil(x.length / rate) + W), win = new Float32Array(W);
+// from(o): which place of the recording is heard at output sample o
+V.stretch = function (x, outLen, from) {
+  const W = 960, H = 480, S = 260, out = new Float32Array(outLen + W), win = new Float32Array(W);
   for (let i = 0; i < W; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / W);
   let prev = 0;
-  for (let k = 0; ; k++) {
-    const want = Math.round(k * H * rate); if (want >= x.length) break;
+  for (let k = 0; k * H < outLen; k++) {
+    const want = Math.round(from(k * H)); if (want >= x.length) break;
     let at = want;
     if (k) {
       let best = -Infinity; const nat = prev + H;
@@ -61,32 +61,31 @@ V.stretch = function (x, rate) {
     const o = k * H; for (let i = 0; i < W && o + i < out.length; i++) out[o + i] += (x[at + i] || 0) * (k || i >= H ? win[i] : 1);
     prev = at;
   }
-  return out.subarray(0, Math.ceil(x.length / rate));
+  return out.subarray(0, outLen);
 };
-const made = {};
-const half = (i, r) => made[V.rec.id + '/' + i + '@' + r] || (made[V.rec.id + '/' + i + '@' + r] = (() => { const cut = Math.floor(V.rec.syl[5] * SR), h = Float32Array.from(V.stretch(i ? V.rec.pcm.subarray(cut) : V.rec.pcm.subarray(0, cut), r)); for (let k = 0; k < 60 && k < h.length; k++) { h[k] *= k / 60; h[h.length - 1 - k] *= k / 60; } return h; })());
-// work out every speed ahead of time, a little at a time, so the chant never starts late
-V.warm = function (speeds) {
-  const jobs = []; for (const r of V.list) if (r.on) for (const i of [0, 1]) for (const s of new Set(speeds.map((p) => p[i]))) jobs.push([r, i, s]);
-  const step = () => { const j = jobs.shift(); if (!j) return; const was = V.rec; V.rec = j[0]; half(j[1], j[2]); V.rec = was; setTimeout(step, 15); };
-  step();
+// One chant from a recording: every half syllable gets its own speed (plan.rates), with an optional pause in the middle.
+V.build = function (rec, plan) {
+  const s = rec.syl, end = rec.pcm.length / SR, ins = [0];
+  for (let i = 0; i < N; i++) { const next = i < N - 1 ? s[i + 1] : end; if (i) ins.push(s[i]); ins.push((s[i] + next) / 2); } ins.push(end);
+  const base = ins.slice(1).map((v, i) => Math.max(0.005, v - ins[i])), rates = TRICKS.fit(plan, base), outs = [0]; base.forEach((b, i) => outs.push(outs[i] + b / rates[i]));
+  let j = 0; const from = (o) => { const t = o / SR; while (j < rates.length - 1 && t >= outs[j + 1]) j++; return (ins[j] + (t - outs[j]) * rates[j]) * SR; };
+  let pcm = V.stretch(rec.pcm, Math.ceil(outs[outs.length - 1] * SR), from);
+  const gap = Math.round((plan.gap || 0) * SR), mid = Math.round(outs[N] * SR);
+  if (gap) {
+    const w = new Float32Array(pcm.length + gap); w.set(pcm.subarray(0, mid)); w.set(pcm.subarray(mid), mid + gap);
+    for (let k = 0; k < 120; k++) { w[mid - 1 - k] *= k / 120; w[mid + gap + k] *= k / 120; }
+    pcm = w;
+  }
+  return { pcm, dur: pcm.length / SR, rates, syl: s.map((v, i) => i === 0 ? v / rates[0] : outs[i * 2] + (i >= N / 2 ? gap / SR : 0)) };
 };
-// the chant at one speed for each half, with an optional pause between them, and the matching syllable times
-V.build = function (r1, r2, gap) {
-  const a = half(0, r1), b = half(1, r2), mid = a.length + Math.round((gap || 0) * SR), pcm = new Float32Array(mid + b.length), syl = V.rec.syl;
-  pcm.set(a); pcm.set(b, mid);
-  return { pcm, dur: pcm.length / SR, syl: syl.map((s, i) => i < 5 ? s / r1 : mid / SR + (s - syl[5]) / r2) };
-};
-V.play = function (ctx, r1, r2, gap) {
-  const v = V.build(r1, r2, gap), buf = ctx.createBuffer(1, v.pcm.length, SR); buf.getChannelData(0).set(v.pcm);
+V.play = function (ctx, v) {
+  const buf = ctx.createBuffer(1, v.pcm.length, SR); buf.getChannelData(0).set(v.pcm);
   const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination);
   const at = ctx.currentTime + 0.03; src.start(at);
   // t0: when the sound is really heard. Bluetooth speakers and TVs can be a good while behind.
   return { src, get t0() { return at + Math.min(1, Math.max(0, ctx.outputLatency || ctx.baseLatency || 0)); }, dur: v.dur, syl: v.syl, stop() { try { src.stop(); } catch (e) {} } };
 };
-
 // ---------- Keep them in this browser ----------
-const forget = (id) => { for (const k in made) if (k.startsWith(id + '/')) delete made[k]; };
 const encode = (rec) => {
   const i16 = new Int16Array(rec.pcm.length); for (let i = 0; i < i16.length; i++) i16[i] = rec.pcm[i] * 32767;
   const u8 = new Uint8Array(i16.buffer); let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
@@ -108,7 +107,7 @@ V.load = function () {
   try { const old = localStorage.getItem(OLD); if (old) { const r = V.add(decode(old)); if (r.kept) localStorage.removeItem(OLD); } } catch (e) {}      // the single recording of the first version
   return V.list.length > 0;
 };
-V.remove = function (id) { V.list = V.list.filter((r) => r.id !== id); if (V.rec && V.rec.id === id) V.rec = null; forget(id); try { localStorage.removeItem(KEY + id); } catch (e) {} V.saveIndex(); };
+V.remove = function (id) { V.list = V.list.filter((r) => r.id !== id); if (V.rec && V.rec.id === id) V.rec = null; try { localStorage.removeItem(KEY + id); } catch (e) {} V.saveIndex(); };
 V.any = () => V.list.some((r) => r.on);
 // everyone who is switched on speaks once before anyone speaks again
 let queue = [];
