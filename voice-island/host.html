@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>목소리 괴물 섬 - 선생님</title>
+<title>친구 목소리가 괴물이 된다면? - 선생님</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
 <link rel="stylesheet" href="/voice-island/css/style.css">
 </head>
@@ -14,17 +14,18 @@
 
 <div id="lobby" class="lobby" hidden>
   <section class="card" aria-label="괴물 만들기">
-    <h1>괴물 만들기</h1>
+    <h2>괴물 만들기</h2>
     <p class="note">친구들이 못 보게 한 명씩 녹음하면 퀴즈가 더 재미있어요. 목소리는 이 창에만 있고, 창을 닫으면 지워져요.</p>
     <div id="wavebox"></div>
     <div id="meter" hidden><div class="meter"><b id="level"></b></div></div>
     <p id="recMsg" role="status" style="margin:10px 0"></p>
     <button type="button" class="btn" id="recBtn">● 울음소리 녹음</button>
+    <p class="note" id="recCount" style="margin-top:10px"></p>
     <ul class="recs masked" id="recs"></ul>
     <button type="button" class="mini" id="maskBtn" hidden>이름 보기</button>
     <button type="button" class="mini" id="practiceBtn">연습용 괴물 넣기</button>
   </section>
-  <div class="mid"><button type="button" class="btn go big" id="startBtn" disabled>섬으로 출발!</button><p class="err" id="startNote" style="background:var(--paper);border-radius:99px;padding:3px 16px;margin-top:10px;color:var(--ink)"></p></div>
+  <div class="mid"><h1 class="logo">친구 목소리가 <span><b>괴물</b>이 된다면?</span></h1><div><button type="button" class="btn go big" id="startBtn" disabled>섬으로 출발!</button><p class="err" id="startNote" style="background:var(--paper);border-radius:99px;padding:3px 16px;margin-top:10px;color:var(--ink)"></p></div></div>
   <section class="card" aria-label="들어온 친구">
     <h2>방 번호</h2><div class="code" id="code"></div>
     <div id="qr"></div><p class="url note" id="url"></p>
@@ -36,6 +37,7 @@
 
 <div id="hud" class="hud" hidden>
   <div class="bar"><span id="step"></span><span id="alive"></span></div>
+  <div id="gauges" class="gauges"><div><div class="hp"><b id="isleBar"></b><i id="wallBar"></i></div><small id="isleText"></small></div><div class="foe"><div class="hp"><b id="foeBar"></b></div><small id="foeText"></small></div></div>
   <div class="big" aria-live="polite"><div id="title"></div><p id="subtitle"></p></div>
   <div id="names" class="names" hidden></div>
   <div id="callout" class="callout" hidden></div>

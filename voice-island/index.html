@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>목소리 괴물 섬</title>
+<title>친구 목소리가 괴물이 된다면?</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
 <link rel="stylesheet" href="/voice-island/css/style.css">
 </head>
 <body>
 <div id="join" class="center">
   <form id="joinForm" class="card join">
-    <h1>목소리 괴물 섬</h1>
+    <h1 class="logo">친구 목소리가 <span><b>괴물</b>이 된다면?</span></h1>
     <label>방 번호<input id="codeIn" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="숫자 4개"></label>
     <label>이름<input id="nameIn" maxlength="8" autocomplete="off"></label>
     <p class="err" id="joinErr" role="alert"></p>
@@ -19,7 +19,7 @@
 </div>
 
 <div id="play" class="play" hidden>
-  <div class="view"><div id="art" style="height:100%"></div><div class="top"><span id="me"></span><span id="lives"></span></div></div>
+  <div class="view"><div id="art" style="height:100%"></div><div class="top"><span id="me"></span><span id="points"></span></div></div>
   <div class="left" id="left"><b id="leftBar"></b></div>
   <div class="msg" id="msg" aria-live="polite"></div><div class="sub" id="sub"></div>
   <div class="pad" id="pad"></div>
