@@ -22,7 +22,7 @@ SND.play = function (pcm, rate) {
   const buf = SND.ctx.createBuffer(1, x.length, SR); buf.getChannelData(0).set(x);
   now = SND.ctx.createBufferSource(); now.buffer = buf; now.connect(SND.ctx.destination); now.start(); return dur;
 };
-const TUNES = { good: [[660, 0, .12], [880, .1, .2]], splash: [[300, 0, .1], [190, .08, .22]], tick: [[740, 0, .05]], hit: [[130, 0, .3]], win: [[523, 0, .15], [659, .14, .15], [784, .28, .15], [1047, .42, .4]] };
+const TUNES = { good: [[660, 0, .12], [880, .1, .2]], splash: [[300, 0, .1], [190, .08, .22]], tick: [[740, 0, .05]], hit: [[130, 0, .3], [90, .16, .3]], build: [[220, 0, .09], [220, .16, .09], [330, .32, .16]], win: [[523, 0, .15], [659, .14, .15], [784, .28, .15], [1047, .42, .4]] };
 SND.sfx = function (name) {
   if (SILENT || SND.muted || !SND.ctx) return;
   for (const [f, at, len] of TUNES[name]) { const t = SND.ctx.currentTime + at, o = SND.ctx.createOscillator(), v = SND.ctx.createGain(); o.type = 'triangle'; o.frequency.value = f; v.gain.setValueAtTime(.16, t); v.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(v); v.connect(SND.ctx.destination); o.start(t); o.stop(t + len); }
@@ -76,6 +76,8 @@ SND.practice = function (kind) {
     horn: [1.7, () => 185, (k) => Math.min(1, k * 12, (1 - k) * 9) * .8],
     grin: [1.3, (t) => 430 - (t % .43) * 260, (k) => Math.max(0, Math.sin(k * 3 * Math.PI * 2 - .4)) * (1 - k * .3) + .03],
     eye: [.9, (t) => 340 + 620 * t, (k) => .15 + k * k * .85 * Math.min(1, (1 - k) * 12)],
+    spike: [1.2, (t) => 150 + 25 * (Math.floor(t * 9) % 2), (k) => (k * 11 % 1 < .5 ? .9 : .08) * Math.min(1, (1 - k) * 8)],
+    shout: [1.4, (t) => 520 - 170 * t + 14 * Math.sin(t * 42), (k) => Math.min(1, k * 7) * (1 - k * .75)],
   }[kind];
   const x = new Float32Array(len * SR); let ph = 0;
   for (let i = 0; i < x.length; i++) { const t = i / SR; ph += pitch(t) / SR; let v = 0; for (let h = 1; h < (kind === 'roar' ? 9 : 5); h++) v += Math.sin(2 * Math.PI * ph * h) / h; x[i] = v * .45 * loud(i / x.length); }
