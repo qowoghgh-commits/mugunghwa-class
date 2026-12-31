@@ -15,7 +15,8 @@
 <div id="lobby" class="lobby" hidden>
   <section class="card" aria-label="괴물 만들기">
     <h2>괴물 만들기</h2>
-    <p class="note">친구들이 못 보게 한 명씩 녹음하면 퀴즈가 더 재미있어요. 목소리는 이 창에만 있고, 창을 닫으면 지워져요.</p>
+    <p class="note">친구들이 못 보게 한 명씩 녹음하면 더 재미있어요.</p>
+    <div class="vault" id="vault"><p id="vaultText" role="status"></p><div><button type="button" class="mini" id="vaultOpen">저장한 반 열기</button><button type="button" class="mini" id="vaultNew">새 반 저장하기</button><button type="button" class="mini" id="vaultRetry" hidden>다시 저장</button><button type="button" class="mini" id="vaultClose" hidden>반 닫기</button><button type="button" class="mini" id="vaultWipe" hidden>모두 지우기</button></div></div>
     <div id="wavebox"></div>
     <div id="meter" hidden><div class="meter"><b id="level"></b></div></div>
     <p id="recMsg" role="status" style="margin:10px 0"></p>
@@ -25,7 +26,7 @@
     <button type="button" class="mini" id="maskBtn" hidden>이름 보기</button>
     <button type="button" class="mini" id="practiceBtn">연습용 괴물 넣기</button>
   </section>
-  <div class="mid"><h1 class="logo">친구 목소리가 <span><b>괴물</b>이 된다면?</span></h1><div><button type="button" class="btn go big" id="startBtn" disabled>섬으로 출발!</button><p class="err" id="startNote" style="background:var(--paper);border-radius:99px;padding:3px 16px;margin-top:10px;color:var(--ink)"></p></div></div>
+  <div class="mid"><div><h1 class="logo">친구 목소리가 <span><b>괴물</b>이 된다면?</span></h1><fieldset class="level" style="margin-top:14px"><legend>놀이 방법</legend><label><input type="radio" name="level" value="easy" checked><span><b>이름 맞히기</b>듣고 이름을 골라요</span></label><label><input type="radio" name="level" value="hard"><span><b>방향키 (어려움)</b>외워서 피해요</span></label></fieldset></div><div><button type="button" class="btn go big" id="startBtn" disabled>섬으로 출발!</button><p class="err" id="startNote" style="background:var(--paper);border-radius:99px;padding:3px 16px;margin-top:10px;color:var(--ink)"></p></div></div>
   <section class="card" aria-label="들어온 친구">
     <h2>방 번호</h2><div class="code" id="code"></div>
     <div id="qr"></div><p class="url note" id="url"></p>
@@ -48,6 +49,14 @@
 
 <dialog id="ask"><h2 id="askTitle"></h2><p id="askText"></p><div class="row"><button type="button" class="mini" id="askNo">아니요</button><button type="button" class="btn" id="askYes"></button></div></dialog>
 
+<dialog id="vaultDlg"><form id="vaultForm"><h2 id="vaultTitle"></h2><p class="note" id="vaultHelp"></p>
+  <label>반 이름<input id="vaultCls" maxlength="20" autocomplete="off" placeholder="예: 햇살초 3학년 2반"></label>
+  <label>비밀번호<input id="vaultPass" type="password" maxlength="60" autocomplete="off"></label>
+  <label id="vaultAgainRow">비밀번호 한 번 더<input id="vaultAgain" type="password" maxlength="60" autocomplete="off"></label>
+  <label class="check" id="vaultOkRow"><input type="checkbox" id="vaultOk"><span>학교와 보호자에게 목소리를 저장해도 되는지 확인했어요.</span></label>
+  <p class="err" id="vaultErr" role="alert"></p>
+  <div class="row"><button type="button" class="mini" id="vaultNo">취소</button><button type="submit" class="btn go" id="vaultGo"></button></div></form></dialog>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -57,6 +66,7 @@
 <script src="/js/voice.js"></script>
 <script src="/voice-island/js/art.js"></script>
 <script src="/voice-island/js/sound.js"></script>
+<script src="/voice-island/js/store.js"></script>
 <script src="/voice-island/js/host.js"></script>
 </body>
 </html>
