@@ -55,7 +55,8 @@ const me = (o, y, tf) => '<g class="rise" style="animation-duration:.35s"><g tra
 function text(m, s) { $('msg').textContent = m; $('sub').textContent = s || ''; }
 function pad(key, html, cls) { if (key !== padKey) { padKey = key; $('pad').className = 'pad ' + (cls || ''); $('pad').innerHTML = html; } }
 function moves(open) { pad('moves', Object.keys(ART.ACTS).map((a) => '<button type="button" data-a="' + a + '">' + ART.icon(a) + ART.ACTS[a].t + '</button>').join('')); mark(open); }
-function mark(open) { document.querySelectorAll('#pad [data-a]').forEach((b) => { b.disabled = !open; b.classList.toggle('on', String(myPick) === b.dataset.a); }); }
+const picked = () => myPick == null || myPick === '' ? [] : String(myPick).split(',');
+function mark(open) { document.querySelectorAll('#pad [data-a]').forEach((b) => { b.disabled = !open; b.classList.toggle('on', picked().includes(b.dataset.a)); }); }
 // the shop: a basket of attacks and walls, sent as a list and paid for by the teacher screen
 let basket = { q: null, list: '', done: false };
 function shopPad(g) {
@@ -70,25 +71,39 @@ function shop(k) {
   if (k === 'done') basket.done = true; else if (k === 'reset') basket.list = ''; else basket.list += (basket.list ? ',' : '') + k;
   render(); meRef().child('pick').set({ q: basket.q, a: basket.list, done: basket.done }).catch(() => { basket.done = false; render(); $('sub').textContent = '보내지 못했어요. 다시 눌러 주세요.'; });
 }
+// the choir cannon: taps are counted here and sent at most three times a second
+const TAPS = 20; let taps = { q: null, n: 0, timer: 0 };
+function tapPad(g) {
+  if (taps.q !== g.q) taps = { q: g.q, n: mine.pick && mine.pick.q === g.q ? +mine.pick.a || 0 : 0, timer: 0 };
+  const full = taps.n >= TAPS; text(full ? '가득 찼어요!' : '힘을 모아요!', full ? '친구들을 응원해요.' : '버튼을 빠르게 여러 번 눌러요.');
+  pad('tap', '<button type="button" class="tap" data-tap="1">♪ 두드려요!<small></small></button>'); const b = document.querySelector('#pad .tap'); b.disabled = full; b.querySelector('small').textContent = taps.n + ' / ' + TAPS;
+}
+function tap() {
+  if (!game || game.phase !== 'charge' || taps.q !== game.q || taps.n >= TAPS) return; taps.n++; render();
+  const send = () => { taps.timer = 0; meRef().child('pick').set({ q: taps.q, a: taps.n }).catch(() => {}); };
+  if (taps.n >= TAPS) { clearTimeout(taps.timer); send(); } else if (!taps.timer) taps.timer = setTimeout(send, 330);
+}
 const gained = () => mine.gain && game && mine.gain.q === game.q ? mine.gain : null;
 const MOVED = { jump: ['up', 440], duck: ['stand', 500, 'scale(1.12 .6)'], left: ['stand', 500, 'translate(-60 0)'], right: ['stand', 500, 'translate(60 0)'], shield: ['shield', 510], ears: ['ears', 500] };
 function render() {
   if (state !== 'in' || !mine) return; $('me').textContent = mine.name; $('points').textContent = '점수 ' + (mine.pts || 0); $('points').hidden = mine.pts == null || !game;
   const g = game, ph = g && g.phase;
-  timer(ph === 'cry' || ph === 'quiz' || ph === 'build' ? g.until : 0);
+  timer(ph === 'cry' || ph === 'quiz' || ph === 'build' || ph === 'charge' ? g.until : 0);
   if (!g) { art('day', me({ mood: 'normal' })); text('섬에 도착했어요!', '선생님이 시작하기를 기다려요.'); return pad('none', ''); }
   if (mine.pts == null) { art('day', me({})); text(ph === 'end' ? '다음 판에 같이 해요' : '곧 함께해요', ph === 'end' ? '' : '다음 울음소리부터 할 수 있어요.'); return pad('none', ''); }
   if (ph === 'end') { $('points').hidden = true; art('gold', me(g.lost ? {} : { pose: 'up', mood: 'happy' }, 470)); text(g.lost ? '섬이 물에 잠겼어요' : '섬을 지켰어요!', '내가 모은 점수는 모두 ' + (mine.got || 0) + '점이에요.'); return pad('none', ''); }
   if (ph === 'learn') { art('day', me({ mood: 'normal' })); text('큰 화면을 보세요', '울음소리마다 할 일이 달라요.'); return moves(false); }
-  if (g.quiz) { art('fog', me({ pose: 'listen' })); text('가면 벗기기 퀴즈!', '맞히면 3점을 받아요.'); return pad('none', ''); }
+  if (g.quiz) { art('fog', me({ pose: 'listen' })); text(g.two ? '두 괴물이 합체했어요!' : '가면 벗기기 퀴즈!', g.two ? '둘 다 맞히면 5점이에요.' : '맞히면 3점을 받아요.'); return pad('none', ''); }
   if (ph === 'quiz' || ph === 'reveal') {
-    const own = mine.own === g.q, right = ph === 'reveal' && myPick === g.right;
+    const own = mine.own === g.q, ans = ph === 'reveal' ? String(g.right).split(',') : [], hits = picked().filter((i) => ans.includes(i)).length, right = ph === 'reveal' && hits > 0, left = (g.two ? 2 : 1) - picked().length;
     if (own) { art('fog', me({ mood: ph === 'reveal' ? 'happy' : 'tense' })); text(ph === 'reveal' ? '목소리를 빌려줘서 고마워요!' : '쉿! 내 목소리예요', ph === 'reveal' ? '+3점' : '모르는 척 시치미를 떼요.'); return pad('none', ''); }
     art(ph === 'quiz' ? 'fog' : 'day', me(ph === 'quiz' ? { pose: 'listen' } : right ? { pose: 'up', mood: 'happy' } : { mood: 'normal' }));
-    text(ph === 'quiz' ? '누구 목소리일까요?' : right ? '맞혔어요!' : '아쉬워요!', ph === 'quiz' ? (myPick == null ? '이름을 하나 골라요.' : '바꾸고 싶으면 다시 눌러요.') : right ? '+3점' : (g.opts[g.right] || '') + ' 목소리였어요.');
-    pad('quiz' + g.q, g.opts.map((n, i) => '<button type="button" data-a="' + i + '">' + esc(n) + '</button>').join(''), 'two'); return mark(ph === 'quiz');
+    text(ph === 'quiz' ? (g.two ? '누구와 누구일까요?' : '누구 목소리일까요?') : !right ? '아쉬워요!' : g.two ? (hits > 1 ? '둘 다 맞혔어요!' : '한 명 맞혔어요!') : '맞혔어요!', ph === 'quiz' ? (left > 1 ? '이름을 두 개 골라요.' : left ? (g.two ? '한 명 더 골라요.' : '이름을 하나 골라요.') : '바꾸고 싶으면 다시 눌러요.') : right ? '+' + (g.two ? hits > 1 ? 5 : 2 : 3) + '점' : ans.map((i) => g.opts[i]).join(', ') + ' 목소리였어요.');
+    pad('quiz' + g.q, g.opts.map((n, i) => '<button type="button" data-a="' + i + '">' + esc(n) + '</button>').join(''), g.opts.length > 4 ? '' : 'two'); return mark(ph === 'quiz');
   }
   if (ph === 'build') { art('day', me({ mood: 'happy' })); return shopPad(g); }
+  if (ph === 'charge') { art('day', me({ pose: 'up', mood: 'happy' }, 470)); return tapPad(g); }
+  if (ph === 'blast') { art('gold', me({ pose: 'up', mood: 'happy' }, 470)); text('합창 대포 발사!', '큰 화면을 보세요.'); return pad('none', ''); }
   if (ph === 'battle') { art('day', me({ pose: 'up', mood: 'happy' }, 470)); text('큰 화면을 보세요', '공격과 방어벽이 나가요!'); return pad('none', ''); }
   if (ph === 'ready') { art('fog', me({ pose: 'listen', mood: 'tense' })); text('귀를 기울여요'); return moves(false); }
   if (ph === 'cry') { art('fog', me({ pose: 'listen', mood: 'tense' })); text(myPick ? ART.ACTS[myPick].t + '! 골랐어요' : '어떻게 할까요?', myPick ? '바꾸고 싶으면 다시 눌러요.' : ''); return moves(true); }
@@ -103,11 +118,11 @@ let timerId = 0, until = null;
 function timer(t) { t = t || 0; if (t === until) return; until = t; clearInterval(timerId); const b = $('leftBar'); if (!t) { b.style.transform = 'scaleX(0)'; return; } const total = Math.max(1, t - NET.now()), tick = () => { b.style.transform = 'scaleX(' + Math.max(0, Math.min(1, (t - NET.now()) / total)) + ')'; }; tick(); timerId = setInterval(tick, 80); }
 
 // ---------- Buttons ----------
-function choose(a) { if (!game || (game.phase !== 'cry' && game.phase !== 'quiz')) return; const v = game.phase === 'quiz' ? +a : a; if (v === myPick) return; myPick = v; render(); meRef().child('pick').set({ q: game.q, a: v }).catch(() => { myPick = null; render(); $('sub').textContent = '보내지 못했어요. 다시 눌러 주세요.'; }); }
+function choose(a) { if (!game || (game.phase !== 'cry' && game.phase !== 'quiz')) return; let v = game.phase === 'quiz' ? +a : a; if (game.two) { const l = picked(); v = (l.includes(a) ? l.filter((x) => x !== a) : l.concat(a).slice(-2)).join(','); } if (v === myPick) return; myPick = v; render(); meRef().child('pick').set({ q: game.q, a: v }).catch(() => { myPick = null; render(); $('sub').textContent = '보내지 못했어요. 다시 눌러 주세요.'; }); }
 $('pad').addEventListener('click', (ev) => {
   const b = ev.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.a != null) return choose(b.dataset.a);
-  if (b.dataset.buy) shop(b.dataset.buy);
+  if (b.dataset.buy) shop(b.dataset.buy); if (b.dataset.tap) tap();
 });
 addEventListener('keydown', (ev) => { if (state !== 'in' || !game || game.phase !== 'cry' || !mine || mine.pts == null) return; const a = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', ArrowDown: 'duck' }[ev.key]; if (a) { ev.preventDefault(); choose(a); } });
 })();

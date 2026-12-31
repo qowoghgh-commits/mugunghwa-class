@@ -22,6 +22,14 @@ SND.play = function (pcm, rate) {
   const buf = SND.ctx.createBuffer(1, x.length, SR); buf.getChannelData(0).set(x);
   now = SND.ctx.createBufferSource(); now.buffer = buf; now.connect(SND.ctx.destination); now.start(); return dur;
 };
+// several recordings at once. parts: [{ pcm, at (seconds) }]; the soft limit keeps a whole class from getting too loud
+SND.mix = function (parts) {
+  const out = new Float32Array(Math.max(...parts.map((p) => Math.round((p.at || 0) * SR) + p.pcm.length)));
+  for (const p of parts) { const o = Math.round((p.at || 0) * SR); for (let i = 0; i < p.pcm.length; i++) out[o + i] += p.pcm[i]; }
+  for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i]) * .9; return out;
+};
+// the choir: voices join one after another, then everybody cries together
+SND.choir = (list) => SND.mix(list.map((pcm, i) => ({ pcm, at: i * 2 / list.length })).concat(list.map((pcm) => ({ pcm, at: 2.5 }))));
 const TUNES = { good: [[660, 0, .12], [880, .1, .2]], splash: [[300, 0, .1], [190, .08, .22]], tick: [[740, 0, .05]], hit: [[130, 0, .3], [90, .16, .3]], build: [[220, 0, .09], [220, .16, .09], [330, .32, .16]], win: [[523, 0, .15], [659, .14, .15], [784, .28, .15], [1047, .42, .4]] };
 SND.sfx = function (name) {
   if (SILENT || SND.muted || !SND.ctx) return;

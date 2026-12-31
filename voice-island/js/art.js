@@ -50,14 +50,14 @@ const P = (d, fill, extra) => '<path d="' + d + '" fill="' + fill + '"' + (extra
 const E = (x, y, rx, ry, fill, extra) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" fill="' + fill + '"' + (extra || '') + '/>';
 const line = (d, c, w) => '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/>';
 const cut = (body) => '<g filter="url(#cut)">' + body + '</g>';
-ART.defs = '<defs><filter id="cut" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="3" flood-color="#14233c" flood-opacity=".3"/></filter></defs>';
+ART.defs = '<defs><filter id="cut" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="3" flood-color="#14233c" flood-opacity=".3"/></filter><clipPath id="halfL"><rect x="-400" y="-900" width="400" height="1000"/></clipPath><clipPath id="halfR"><rect x="0" y="-900" width="400" height="1000"/></clipPath></defs>';
 ART.svg = (w, h, body, cls) => '<svg viewBox="0 0 ' + w + ' ' + h + '"' + (cls ? ' class="' + cls + '"' : '') + ' preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + ART.defs + body + '</svg>';
 ART.wave = (b) => { const c = KINDS[b.kind].c; let o = ''; for (let i = 0; i < b.n; i++) { const v = at(b.env, i / (b.n - 1)) / 1.7 * 42, w = 204 / b.n; o += '<rect x="' + (i * w + 1.5) + '" y="' + (22 - v / 2) + '" width="' + (w - 3) + '" height="' + v + '" rx="3" fill="' + c[i % 2] + '"/>'; } return '<svg viewBox="0 0 204 44" preserveAspectRatio="none" aria-hidden="true">' + o + '</svg>'; };
 
 // ---------- A monster is the recording stood on end: every strip of paper is one bar of the sound ----------
 // b: { env, n, kind } · o: { happy, mask }
 ART.monster = function (b, x, y, s, o) {
-  o = o || {}; const k = KINDS[b.kind], fi = Math.round(b.n * (b.kind === 'horn' ? .74 : .64)), room = { roar: 1.15, horn: .72, grin: .85, eye: .95, spike: .85, shout: 1, wing: .8, fin: 1.05, tongue: .9, tri: 1, stone: 1.05, curl: .85 }[b.kind];
+  o = o || {}; const k = KINDS[b.kind], fi = Math.round(b.n * (o.face || (b.kind === 'horn' ? .74 : .64))), room = { roar: 1.15, horn: .72, grin: .85, eye: .95, spike: .85, shout: 1, wing: .8, fin: 1.05, tongue: .9, tri: 1, stone: 1.05, curl: .85 }[b.kind];
   const W = (i) => Math.max(at(b.env, i / (b.n - 1)), room * Math.exp(-Math.pow((i - fi) / 3.6, 2))) * 84, Y = (i) => -i * H, top = Y(b.n), f = Y(fi);
   let body = '', back = '', face = '';
   for (let i = 0; i < b.n; i++) { const w = W(i), r = ((i * 7) % 5 - 2) * .5; body += '<rect x="' + (-w) + '" y="' + (Y(i) - H - 3) + '" width="' + w * 2 + '" height="' + (H + 8) + '" rx="14" fill="' + k.c[i % 2] + '" transform="rotate(' + r + ' 0 ' + Y(i) + ')"/>'; }
@@ -104,6 +104,11 @@ ART.monster = function (b, x, y, s, o) {
   }
   if (o.mask) face = cut(P('M-86 ' + (f - 78) + ' Q0 ' + (f - 112) + ' 86 ' + (f - 78) + ' Q98 ' + (f + 40) + ' 0 ' + (f + 98) + ' Q-98 ' + (f + 40) + ' -86 ' + (f - 78) + 'Z', '#fffdf6')) + E(-34, f - 26, 19, 13, INK) + E(34, f - 26, 19, 13, INK) + '<text y="' + (f + 66) + '" text-anchor="middle" font-family="Jua,Malgun Gothic,sans-serif" font-size="76" fill="#d9503f">?</text>';
   return g('translate(' + x + ' ' + y + ') scale(' + s + ')', '<g class="bob">' + cut(back) + cut(body) + face + '</g>');
+};
+// two voices, one body: the left half of one monster and the right half of the other
+ART.merged = function (a, b, x, y, s, o) {
+  const n = Math.max(a.n, b.n), env = a.env.map((v, i) => (v + b.env[i]) / 2), half = (m, id) => '<g clip-path="url(#' + id + ')">' + ART.monster(Object.assign({}, m, { n, env }), 0, 0, 1, Object.assign({ face: .66 }, o)) + '</g>';
+  return g('translate(' + x + ' ' + y + ') scale(' + s + ')', half(a, 'halfL') + half(b, 'halfR'));
 };
 // in the fog every monster looks the same
 ART.hidden = (x, y, s) => { let o = ''; for (let i = 0; i < 13; i++) { const w = 170 - i * 7; o += '<rect x="' + -w + '" y="' + (-i * H - H) + '" width="' + w * 2 + '" height="' + (H + 8) + '" rx="14" fill="#4a5f80"/>'; } return g('translate(' + x + ' ' + y + ') scale(' + s + ')', o + '<g class="blink">' + E(-36, -238, 19, 23, '#ffe9a0') + E(36, -238, 19, 23, '#ffe9a0') + '</g>'); };
@@ -153,6 +158,10 @@ ART.shots = function (n, count) {
   for (const [id, most, size] of [['ball', 12, 1.7], ['shell', 9, 2], ['echo', 5, 2.8]]) for (let i = 0; i < Math.min(most, n[id] || 0); i++, k++) { const x = xs[k % xs.length] + ((k * 37) % 110 - 55), y = 430 - (k * 53) % 130; o += '<g transform="translate(' + x + ' ' + y + ') scale(' + size + ')"><g class="shot" style="animation-delay:' + (k * .09).toFixed(2) + 's"><g transform="translate(-24 -24)">' + ICON[id] + '</g></g></g>'; }
   return o;
 };
+// the choir cannon: a paper horn in the middle of the island, and one flying note for every voice
+const NOTE = ['#d0463a', '#f0ae2e', '#4aa869', '#8c63c9', '#d95f9d', '#3f7fd0'];
+ART.cannon = () => '<g transform="translate(800 850)"><g id="cannon" class="cannon">' + cut(P('M-46 0 L-34 -120 Q-60 -210 -150 -262 Q0 -318 150 -262 Q60 -210 34 -120 L46 0Z', '#ffc94a') + P('M-46 0 L-42 -40 H42 L46 0Z', '#c4791a') + P('M-37 -92 L-34 -124 H34 L37 -92Z', '#c4791a')) + E(0, -262, 150, 36, '#c4791a') + E(0, -260, 122, 25, '#7b3f12') + '</g></g>';
+ART.notes = (names) => { const per = Math.min(8, Math.max(4, Math.ceil(names.length / 3))), gap = 1400 / per; return names.map((n, i) => { const r = Math.floor(i / per), inRow = Math.min(per, names.length - r * per), x = 800 + (i % per - (inRow - 1) / 2) * gap + (r % 2 ? .2 : -.2) * gap, y = 270 + r * 84, c = NOTE[i % 6], w = Math.max(74, n.length * 30 + 34); return '<g transform="translate(' + x + ' ' + y + ')"><g class="note" style="animation-delay:' + (i * 2 / names.length).toFixed(2) + 's;--dx:' + (800 - x) + 'px;--dy:' + (590 - y) + 'px">' + cut('<rect x="' + -w / 2 + '" y="-26" width="' + w + '" height="50" rx="25" fill="' + c + '"/>') + line('M' + (w / 2 - 16) + ' -20 v-52 q18 4 20 24', c, 8) + '<text y="10" text-anchor="middle" font-family="Jua,Malgun Gothic,sans-serif" font-size="32" fill="#fff">' + esc(n) + '</text></g></g>'; }).join(''); };
 // what the attack looks like as it crosses the island
 const ATTACK = {
   jump: (c) => '<g class="tide">' + cut(P('M-60 760 Q0 690 80 705 ' + 'q55 -34 110 0 '.repeat(13) + 'q90 -10 130 60 V790 Q800 835 -60 790Z', c || '#58c3cf', ' opacity=".93"')) + line('M20 742 ' + 'q27 -20 55 0 t55 0 '.repeat(13), '#eafafa', 9) + '</g>',
@@ -167,11 +176,11 @@ ART.scene = function (sc) {
   const full = (m) => sky(1600, 900, m);
   if (sc.kind === 'fog') return { back: full('fog') + ART.hidden(300, 560, .9) + ART.hidden(1300, 560, .9) + ART.arcs(800, 330, '#ffe08a', 4) + ART.hidden(800, 570, 1.1) + fogBand(440, '#b4c5d6', 0) + fogBand(500, '#cfdbe5', 60) + waves(585, 1600, 900, '#567a99', 14, 220, 40) + island(true) + ART.wall(sc.wall), front: '' };
   if (sc.kind === 'act') return { back: full('day') + waves(430, 1600, 900, '#6cc0c8', 16, 220, 0) + ART.arcs(800, 260, '#f0a92e', 3) + '<g class="rise">' + ART.monster(sc.beasts[0], 800, 590, 1.05) + '</g>' + waves(545, 1600, 900, '#2c8ba0', 16, 240, 60) + island() + ART.wall(sc.wall), front: ATTACK[sc.act](sc.act === 'jump' ? '#58c3cf' : KINDS[sc.beasts[0].kind].c[1], KINDS[sc.beasts[0].kind].dark) };
-  if (sc.kind === 'battle') { const xs = xsFor(sc.beasts.length); return { back: full('day') + waves(450, 1600, 900, '#6cc0c8', 16, 220, 0) + sc.beasts.map((b, i) => ART.monster(b, xs[i], 580, .72, { happy: sc.happy })).join('') + waves(552, 1600, 900, '#2c8ba0', 14, 240, 60) + island() + ART.wall(sc.wall), front: sc.shots ? ART.shots(sc.shots, sc.beasts.length) : sc.tide ? ATTACK.jump() : '' }; }
+  if (sc.kind === 'battle') { const xs = xsFor(sc.beasts.length); return { back: full('day') + waves(450, 1600, 900, '#6cc0c8', 16, 220, 0) + sc.beasts.map((b, i) => ART.monster(b, xs[i], 580, .72, { happy: sc.happy })).join('') + waves(552, 1600, 900, '#2c8ba0', 14, 240, 60) + island() + ART.wall(sc.wall), front: sc.cannon ? ART.cannon() + (sc.notes ? ART.notes(sc.notes) : '') : sc.shots ? ART.shots(sc.shots, sc.beasts.length) : sc.tide ? ATTACK.jump() : '' }; }
   if (sc.kind === 'gold') { const xs = xsFor(sc.beasts.length); return { back: full('gold') + cloud(230, 170, 1) + cloud(1370, 150, 1.1) + waves(450, 1600, 900, '#6cc0c8', 16, 220, 0) + sc.beasts.map((b, i) => ART.monster(b, xs[i], 590, .76, { happy: true })).join('') + waves(560, 1600, 900, '#3b9fae', 14, 240, 60) + island() + ART.wall(sc.wall), front: '' }; }
   // lobby and close-ups: one monster rising from the open sea
   const night = sc.kind === 'quiz', x = sc.x || 800;
-  return { back: full(night ? 'night' : 'day') + waves(520, 1600, 900, night ? '#4f7a9c' : '#6cc0c8', 16, 220, 0) + waves(610, 1600, 900, night ? '#3b6688' : '#4aa9b8', 18, 240, 60) + (sc.beasts && sc.beasts[0] ? (sc.sound ? ART.arcs(x, 420, night ? '#ffe08a' : '#f0a92e', 4) : '') + '<g class="rise">' + ART.monster(sc.beasts[0], x, 790, sc.s || 1.2, sc.look) + '</g>' : '') + waves(752, 1600, 900, night ? '#28506f' : '#2c8ba0', 20, 260, 30), front: '' };
+  return { back: full(night ? 'night' : 'day') + waves(520, 1600, 900, night ? '#4f7a9c' : '#6cc0c8', 16, 220, 0) + waves(610, 1600, 900, night ? '#3b6688' : '#4aa9b8', 18, 240, 60) + (sc.beasts && sc.beasts[0] ? (sc.sound ? ART.arcs(x, 420, night ? '#ffe08a' : '#f0a92e', 4) : '') + '<g class="rise">' + (night && sc.beasts[1] ? ART.merged(sc.beasts[0], sc.beasts[1], x, 790, sc.s, sc.look) : ART.monster(sc.beasts[0], x, 790, sc.s || 1.2, sc.look)) + '</g>' : '') + waves(752, 1600, 900, night ? '#28506f' : '#2c8ba0', 20, 260, 30), front: '' };
 };
 ART.meadow = (m) => sky(600, 540, m) + (m === 'fog' ? ART.hidden(440, 390, .8) + fogBand(330, '#cfdbe5', 0) : waves(320, 600, 540, '#4aa9b8', 14, 160, 0)) + cut(P('M-20 420 Q150 370 300 372 Q470 372 620 425 V580 H-20Z', m === 'fog' ? '#79a88a' : '#86c982'));
 })();

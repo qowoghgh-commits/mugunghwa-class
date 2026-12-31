@@ -3,7 +3,7 @@
 (function () {
 'use strict';
 const $ = (id) => document.getElementById(id), show = (id, on) => { $(id).hidden = !on; }, esc = ART.esc;
-const WAVES = 3, CRIES = 5, QUIZ_PTS = 3, MAX_RECS = 30, PRACTICE = 6, ROOM_KEY = 'vi.hostRoom';
+const WAVES = 3, CRIES = 5, QUIZ_PTS = 3, PAIR_PTS = 5, HALF_PTS = 2, TAPS = 20, MAX_RECS = 30, PRACTICE = 6, ROOM_KEY = 'vi.hostRoom';
 const FAST = (window.__silentTest && window.__fast) || 1;       // tests may run the clock faster
 const wait = (s) => new Promise((r) => setTimeout(r, s * 1000 / FAST));
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -198,7 +198,7 @@ async function start() {
     beasts = chooseBeasts(); foe = { hp: 1, max: 1 }; gauges(); await learnTurn(w, ok); if (!ok()) return;
     const seq = cryOrder(CRIES);
     for (let n = 0; n < CRIES; n++) { await cryTurn(w, n, beasts[seq[n]], sid + '-c' + w + n, ok); if (!ok()) return; if (isle <= 0) return finish(); }
-    const b = nextQuiz(quizzed); if (b) { quizzed.add(b.id); await quizTurn(b, w + 1, sid + '-q' + w, ok); if (!ok()) return; }
+    const who = w === 1 && nextPair(quizzed) || nextQuiz(quizzed); if (who) { for (const b of who) quizzed.add(b.id); await quizTurn(who, w + 1, sid + '-q' + w, ok); if (!ok()) return; }
     await buildTurn(w, sid + '-b' + w, ok); if (!ok()) return; if (isle <= 0) return finish();
   }
   finish();
@@ -237,29 +237,51 @@ async function cryTurn(w, n, b, q, ok) {
   SND.play(b.cry); setTimeout(() => ok() && SND.sfx(lost.size ? 'splash' : 'good'), 500);
   await save(up); await wait(3.4); pose = {};
 }
-const nextQuiz = (done) => { const l = shuffle(beasts.filter((b) => !b.practice && b.name && !done.has(b.id))); return names().length > 1 ? l.sort((a, b) => !a.who - !b.who)[0] : null; };
-async function quizTurn(b, no, q, ok) {
-  const total = 12, clip = b.who || b.cry, others = shuffle(names().filter((n) => n !== b.name)).slice(0, 3), opts = shuffle([b.name, ...others]), yes = opts.indexOf(b.name);
-  const owner = real().filter(([, p]) => p.name.trim() === b.name).map(([u]) => u)[0] || null;
-  $('step').textContent = '가면 벗기기 ' + no; pose = {}; draw({ kind: 'quiz', beasts: [b], x: 430, s: 1.15, look: { mask: true } }); say('가면 벗기기 퀴즈!', '맞히면 ' + QUIZ_PTS + '점을 받아요', true); right('');
-  await save(admit({ game: { phase: 'ready', quiz: true } })); await wait(2.2); if (!ok()) return;
+const quizPool = (done) => names().length > 1 ? shuffle(beasts.filter((b) => !b.practice && b.name && !done.has(b.id))).sort((a, b) => !a.who - !b.who) : [];
+const nextQuiz = (done) => { const l = quizPool(done); return l.length ? [l[0]] : null; };
+// two voices at once, when there are enough names to choose from
+const nextPair = (done) => { const l = quizPool(done), b = l.find((x) => x.name !== l[0].name); return b && names().length > 3 ? [l[0], b] : null; };
+// who: one monster, or two for the merged monster (students then pick two names)
+async function quizTurn(who, no, q, ok) {
+  const two = who.length > 1, total = two ? 16 : 12, says = who.every((b) => b.who), clips = who.map((b) => two ? says ? b.who : b.cry : b.who || b.cry), clip = two ? SND.mix(clips.map((pcm) => ({ pcm }))) : clips[0];
+  const ans = who.map((b) => b.name), opts = shuffle([...ans, ...shuffle(names().filter((n) => !ans.includes(n))).slice(0, two ? 4 : 3)]), yes = ans.map((n) => opts.indexOf(n));
+  const owners = ans.map((n) => real().filter(([, p]) => p.name.trim() === n).map(([u]) => u)[0]).filter(Boolean), scene = { kind: 'quiz', beasts: who, x: 430, s: 1.15 };
+  $('step').textContent = (two ? '합체 괴물 ' : '가면 벗기기 ') + no; pose = {}; draw(Object.assign({ look: { mask: true } }, scene)); say(two ? '두 괴물이 합체했어요!' : '가면 벗기기 퀴즈!', two ? '둘 다 맞히면 ' + PAIR_PTS + '점, 한 명이면 ' + HALF_PTS + '점' : '맞히면 ' + QUIZ_PTS + '점을 받아요', true); right('');
+  await save(admit({ game: { phase: 'ready', quiz: true, two } })); await wait(two ? 3 : 2.2); if (!ok()) return;
   const list = (cls) => opts.map((n, i) => '<div class="' + (cls ? cls(i) : '') + '"><small>' + (i + 1) + '</small>' + esc(n) + '</div>').join('');
-  $('names').innerHTML = list(); show('names', true); say('이 목소리는 누구일까요?', '', true);
-  draw({ kind: 'quiz', beasts: [b], x: 430, s: 1.15, look: { mask: true }, sound: true });
-  const up = { game: { phase: 'quiz', q, opts, until: NET.now() + total * 1000 / FAST } }; if (owner) up['players/' + owner + '/own'] = q;
-  await save(up); if (!ok()) return; bar(total); const t0 = performance.now(); SND.play(clip); let again = true;
-  const guess = () => inGame().filter((u) => u !== owner);
+  $('names').classList.toggle('many', opts.length > 4); $('names').innerHTML = list(); show('names', true); say(two ? '누구와 누구의 목소리일까요?' : '이 목소리는 누구일까요?', '', true);
+  draw(Object.assign({ look: { mask: true }, sound: true }, scene));
+  const up = { game: { phase: 'quiz', q, opts, two, until: NET.now() + total * 1000 / FAST } }; for (const u of owners) up['players/' + u + '/own'] = q;
+  await save(up); if (!ok()) return; bar(total); const t0 = performance.now(), gap = Math.max(5, clip.length / 24000 + 1); SND.play(clip); let plays = 1;
+  const guess = () => inGame().filter((u) => !owners.includes(u)), picks = (u) => { const p = pickOf(u, q); return p == null || p === '' ? [] : [...new Set(String(p).split(',').map(Number))].slice(0, who.length); };
   while ((performance.now() - t0) * FAST < total * 1000) {
-    await new Promise((r) => setTimeout(r, 60)); if (!ok()) return; const t = (performance.now() - t0) * FAST / 1000, l = guess(), k = l.filter((u) => pickOf(u, q) != null).length;
+    await new Promise((r) => setTimeout(r, 60)); if (!ok()) return; const t = (performance.now() - t0) * FAST / 1000, l = guess(), k = l.filter((u) => picks(u).length === who.length).length;
     right(k + ' / ' + l.length + '명이 골랐어요');
-    if (again && t > Math.max(5, clip.length / 24000 + 1)) { again = false; SND.play(clip); }
-    if (t > 3 && l.length && l.every((u) => pickOf(u, q) != null || players[u].on === false)) break;
+    if (plays < (two ? 3 : 2) && t > gap * plays) { plays++; SND.play(clip); }
+    if (t > (two ? 5 : 3) && l.length && l.every((u) => picks(u).length === who.length || players[u].on === false)) break;
   }
   bar(0); await new Promise((r) => setTimeout(r, 350)); if (!ok()) return;
-  const won = guess().filter((u) => pickOf(u, q) === yes), up2 = { game: { phase: 'reveal', q, opts, right: yes } };
-  for (const u of won.concat(owner && inGame().includes(owner) ? [owner] : [])) reward(up2, u, QUIZ_PTS, q);
-  draw({ kind: 'quiz', beasts: [b], x: 430, s: 1.15, look: { happy: true } }); $('names').innerHTML = list((i) => i === yes ? 'yes' : 'no'); say(b.name + ' 목소리였어요!', won.length + '명이 맞혔어요', true); right(''); SND.sfx('win');
-  await save(up2); await wait(4.4); show('names', false);
+  const hits = (u) => picks(u).filter((i) => yes.includes(i)).length, all = guess().filter((u) => hits(u) === who.length), some = two ? guess().filter((u) => hits(u) === 1) : [];
+  const up2 = { game: { phase: 'reveal', q, opts, two, right: two ? yes.join(',') : yes[0] } };
+  for (const u of all) reward(up2, u, two ? PAIR_PTS : QUIZ_PTS, q); for (const u of some) reward(up2, u, HALF_PTS, q); for (const u of owners) if (inGame().includes(u)) reward(up2, u, QUIZ_PTS, q);
+  draw(Object.assign({ look: { happy: true } }, scene)); $('names').innerHTML = list((i) => yes.includes(i) ? 'yes' : 'no'); say(ans.join(', ') + ' 목소리였어요!', two ? '둘 다 맞힌 친구 ' + all.length + '명 · 한 명 맞힌 친구 ' + some.length + '명' : all.length + '명이 맞혔어요', true); right(''); SND.sfx('win');
+  await save(up2); await wait(two ? 5.2 : 4.4); show('names', false);
+}
+// the finale: everybody taps to fill the cannon, then every recorded voice goes off together
+async function choirTurn(q, ok) {
+  const total = 7, voices = recs.filter((r) => !r.practice), list = voices.length ? voices : recs, base = { kind: 'battle', beasts, cannon: true };
+  $('step').textContent = '마지막 공격'; pose = { kind: 'battle' }; draw(base); drawKids(); say('우리 반 합창 대포!', '휴대폰을 마구 두드려 힘을 채워요');
+  await save(admit({ game: { phase: 'charge', q, until: NET.now() + total * 1000 / FAST } })); if (!ok()) return; bar(total); const t0 = performance.now(); let power = 0;
+  const taps = (u) => Math.max(0, Math.min(TAPS, +pickOf(u, q) || 0));
+  while ((performance.now() - t0) * FAST < total * 1000 + 400) {
+    await new Promise((r) => setTimeout(r, 100)); if (!ok()) return; const l = inGame().filter((u) => players[u].on !== false);
+    power = l.length ? Math.min(1, l.reduce((s, u) => s + taps(u), 0) / l.length / TAPS) : 0; right('합창 힘 ' + Math.round(power * 100)); const c = $('cannon'); if (c) c.style.transform = 'scale(' + (.55 + power * .35) + ')';
+    if (power >= 1) break;
+  }
+  bar(0); await save({ game: { phase: 'blast', q } }); if (!ok()) return;
+  const who = [...new Set(voices.map((r) => r.name).filter(Boolean))], song = SND.choir(list.map((r) => r.cry));
+  draw(Object.assign({ notes: who.length ? who : ['크아앙!', '뿌우~', '우리 반!'] }, base)); $('cannon').classList.add('fire'); say('모두의 목소리 발사!', who.length ? who.length + '명의 목소리가 함께 나가요' : ''); const len = SND.play(song);
+  await wait(2.5); if (!ok()) return; foe.hp -= foe.max * .5 * (.3 + .7 * power); gauges(); await wait(Math.max(1.5, len - 2.5 + .4)); right('');
 }
 // everyone spends points on attacks or walls, then the monsters strike back with whatever strength is left
 async function buildTurn(w, q, ok) {
@@ -287,6 +309,7 @@ async function buildTurn(w, q, ok) {
     if (all.echo) SND.play(shuffle(beasts)[0].cry, 1.15); else SND.sfx('hit'); await wait(1); if (!ok()) return;
     foe.hp -= ['ball', 'shell', 'echo'].reduce((s, k) => s + (all[k] || 0) * V[k].v, 0); gauges(); await wait(2.4); if (!ok()) return;
   }
+  if (w === WAVES - 1) { foe.hp = Math.max(foe.hp, foe.max * .14); gauges(); await choirTurn(q + 'z', ok); if (!ok()) return; }      // they always hold on until the finale
   if (foe.hp <= .01) { beaten++; draw({ kind: 'battle', beasts, happy: true }); say('괴물들이 항복했어요!', '이제 우리와 친구예요'); SND.sfx('win'); await wait(3.2); return; }
   say('괴물들이 반격해요!', '남은 힘 ' + Math.ceil(foe.hp / foe.max * 100)); await wait(1.3); if (!ok()) return;
   const res = hurt(30 * foe.hp / foe.max); draw({ kind: 'battle', beasts, tide: true }); say(res || '잘 버텼어요!', ''); SND.sfx('splash'); await wait(3);
