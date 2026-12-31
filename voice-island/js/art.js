@@ -162,6 +162,18 @@ ART.shots = function (n, count) {
 const NOTE = ['#d0463a', '#f0ae2e', '#4aa869', '#8c63c9', '#d95f9d', '#3f7fd0'];
 ART.cannon = () => '<g transform="translate(800 850)"><g id="cannon" class="cannon">' + cut(P('M-46 0 L-34 -120 Q-60 -210 -150 -262 Q0 -318 150 -262 Q60 -210 34 -120 L46 0Z', '#ffc94a') + P('M-46 0 L-42 -40 H42 L46 0Z', '#c4791a') + P('M-37 -92 L-34 -124 H34 L37 -92Z', '#c4791a')) + E(0, -262, 150, 36, '#c4791a') + E(0, -260, 122, 25, '#7b3f12') + '</g></g>';
 ART.notes = (names) => { const per = Math.min(8, Math.max(4, Math.ceil(names.length / 3))), gap = 1400 / per; return names.map((n, i) => { const r = Math.floor(i / per), inRow = Math.min(per, names.length - r * per), x = 800 + (i % per - (inRow - 1) / 2) * gap + (r % 2 ? .2 : -.2) * gap, y = 270 + r * 84, c = NOTE[i % 6], w = Math.max(74, n.length * 30 + 34); return '<g transform="translate(' + x + ' ' + y + ')"><g class="note" style="animation-delay:' + (i * 2 / names.length).toFixed(2) + 's;--dx:' + (800 - x) + 'px;--dy:' + (590 - y) + 'px">' + cut('<rect x="' + -w / 2 + '" y="-26" width="' + w + '" height="50" rx="25" fill="' + c + '"/>') + line('M' + (w / 2 - 16) + ' -20 v-52 q18 4 20 24', c, 8) + '<text y="10" text-anchor="middle" font-family="Jua,Malgun Gothic,sans-serif" font-size="32" fill="#fff">' + esc(n) + '</text></g></g>'; }).join(''); };
+// ---------- The voice bomb: a small ball of the same paper strips as the monsters ----------
+// mood: 0 calm, 1 worried, 2 about to burst
+ART.bomb = function (kind, mood) {
+  const c = KINDS[kind].c, d = KINDS[kind].dark; let o = line('M0 -44 q6 -26 26 -24', d, 8) + P('M30 -88 l6 13 14 -3 -8 12 9 11 -14 0 -7 13 -6 -13 -14 -1 9 -11 -5 -13 13 3Z', '#ffb02e');
+  [[30, -46], [44, -28], [48, -10], [44, 8], [30, 26]].forEach(([w, y], i) => { o += '<rect x="' + -w + '" y="' + y + '" width="' + w * 2 + '" height="22" rx="10" fill="' + c[i % 2] + '"/>'; });
+  const e = (x) => E(x, -12, 12, 12, '#fff') + E(x, -10, mood > 1 ? 4 : 6, mood > 1 ? 4 : 6, INK);
+  return cut(o) + e(-17) + e(17) + (mood < 1 ? line('M-13 12 q13 13 26 0', INK, 6) : mood < 2 ? E(0, 17, 8, 9, '#7b1f33') : '<rect x="-19" y="9" width="38" height="17" rx="6" fill="#7b1f33"/>' + line('M-15 11 l6 10 6 -10 6 10 6 -10 6 10', '#fff', 4));
+};
+const word = (t, y, size, fill) => '<text y="' + y + '" text-anchor="middle" font-family="Jua,Malgun Gothic,sans-serif" font-size="' + size + '" fill="' + fill + '">' + esc(t) + '</text>';
+ART.bang = function (text, color) { let d = ''; for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, r = i % 2 ? 78 : 118 + i * 37 % 26; d += (i ? 'L' : 'M') + (Math.cos(a) * r * 1.25).toFixed(1) + ' ' + (Math.sin(a) * r).toFixed(1); } return '<g class="bang">' + cut(P(d + 'Z', color)) + word(text, 18, text.length > 2 ? 42 : 66, '#fff') + '</g>'; };
+ART.bubble = (text) => '<g class="bang">' + cut('<rect x="' + -(text.length * 16 + 16) + '" y="-27" width="' + (text.length * 32 + 32) + '" height="50" rx="25" fill="#fffdf6"/>') + word(text, 9, 31, INK) + '</g>';
+ART.face = (look) => '<svg class="face" viewBox="-46 -160 92 92" aria-hidden="true">' + ART.kid(look, { mood: 'happy' }) + '</svg>';
 // what the attack looks like as it crosses the island
 const ATTACK = {
   jump: (c) => '<g class="tide">' + cut(P('M-60 760 Q0 690 80 705 ' + 'q55 -34 110 0 '.repeat(13) + 'q90 -10 130 60 V790 Q800 835 -60 790Z', c || '#58c3cf', ' opacity=".93"')) + line('M20 742 ' + 'q27 -20 55 0 t55 0 '.repeat(13), '#eafafa', 9) + '</g>',

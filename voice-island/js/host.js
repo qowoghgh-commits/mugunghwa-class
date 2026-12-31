@@ -29,18 +29,18 @@ const recById = (id) => recs.find((r) => r.id === id);
 let recFor = null, busy = false;      // the monster that is getting its "나는 누구게?", or null for a new cry
 function drawRecs() {
   $('recCount').textContent = recs.length ? '모은 목소리 ' + recs.length + ' / ' + MAX_RECS : ''; $('recs').innerHTML = recs.slice().reverse().map((r) => '<li data-id="' + r.id + '"><i style="background:' + ART.KINDS[r.kind].c[0] + '"></i>' + (r.practice ? '<b style="flex:1">연습용 ' + ART.KINDS[r.kind].name + '</b>' : '<input maxlength="8" value="' + esc(r.name) + '" placeholder="목소리 주인 이름" aria-label="목소리 주인 이름">') + '<button type="button" class="mini" data-do="play">▶ 듣기</button><button type="button" class="x" data-do="del" aria-label="지우기">×</button>'
-    + (r.practice ? '' : '<div class="ask"><button type="button" class="mini" data-do="who">' + (r.who ? '“나는 누구게?” 다시 녹음' : '● “나는 누구게?” 녹음') + '</button></div>') + '</li>').join('');
+    + (r.practice ? '' : '<div class="ask"><button type="button" class="mini" data-do="who">' + (r.who ? '“나는 누구게?” 다시 녹음' : '● “나는 누구게?” 녹음') + '</button> <button type="button" class="mini" data-do="plain" aria-label="폭탄 돌리기에서 목소리 바꾸기" style="background:#eae5d8">변신 ' + (r.plain ? '끔' : '켬') + '</button></div>') + '</li>').join('');
   show('maskBtn', recs.some((r) => !r.practice)); syncButtons();
 }
 function syncButtons() {
   const on = SND.recording; $('recBtn').textContent = on ? '■ 다 했어요' : '● 울음소리 녹음'; $('recBtn').disabled = busy && !on || !on && recs.length >= MAX_RECS;
   document.querySelectorAll('#recs button').forEach((b) => { b.disabled = busy; }); $('practiceBtn').disabled = busy; show('practiceBtn', recs.length < PRACTICE);
   const n = real().length; $('startBtn').disabled = busy || !n || recs.length < 2;
-  $('startNote').textContent = recs.length < 2 ? '괴물이 2마리 이상 필요해요' : !n ? '학생이 들어오면 출발할 수 있어요' : level === 'easy' ? (named().length > 1 ? '친구 이름을 보고 맞혀요' : '목소리에 이름을 적으면 친구 이름으로 맞혀요') : quizReady() ? '퀴즈도 나와요' : '이름을 적은 목소리가 있으면 퀴즈도 나와요';
+  $('startNote').textContent = recs.length < 2 ? '괴물이 2마리 이상 필요해요' : !n ? '학생이 들어오면 출발할 수 있어요' : level === 'bomb' ? (named().length > 1 ? '목소리 폭탄을 터지기 전에 넘겨요' : '친구 이름을 적은 목소리가 있으면 더 재미있어요') : level === 'easy' ? (named().length > 1 ? '친구 이름을 보고 맞혀요' : '목소리에 이름을 적으면 친구 이름으로 맞혀요') : quizReady() ? '퀴즈도 나와요' : '이름을 적은 목소리가 있으면 퀴즈도 나와요';
 }
-// easy: hear a voice and choose its owner from a few names. hard: remember which move belongs to which cry.
-let level = 'easy'; try { if (localStorage.getItem('vi.level') === 'hard') level = 'hard'; } catch (e) {}
-document.querySelectorAll('[name=level]').forEach((r) => { r.checked = r.value === level; r.addEventListener('change', () => { level = r.value; try { localStorage.setItem('vi.level', level); } catch (e) {} syncButtons(); }); });
+// bomb: pass the voice bombs on before they burst. easy: hear a voice and choose its owner from a few names. hard: remember which move belongs to which cry.
+let level = 'bomb'; try { const l = localStorage.getItem('vi.play'); if (l === 'easy' || l === 'hard') level = l; } catch (e) {}
+document.querySelectorAll('[name=level]').forEach((r) => { r.checked = r.value === level; r.addEventListener('change', () => { level = r.value; try { localStorage.setItem('vi.play', level); } catch (e) {} syncButtons(); }); });
 const named = () => recs.filter((r) => !r.practice && r.name), hasName = (b) => !b.practice && !!b.name, label = (b) => hasName(b) ? b.name : ART.KINDS[b.kind].name;
 const quizReady = () => recs.some((r) => !r.practice && r.name) && names().length > 1;
 const names = () => [...new Set(real().map(([, p]) => p.name.trim()).concat(recs.filter((r) => !r.practice && r.name).map((r) => r.name)))];
@@ -64,6 +64,7 @@ $('recs').addEventListener('click', async (ev) => {
   const what = ev.target.dataset.do; if (!what || busy) return; const r = recById(ev.target.closest('li').dataset.id);
   if (what === 'play') { const d = hear(r); if (r.who) setTimeout(() => { if (!running && !busy && shown === r) hear(r, 'who'); }, d * 1000 + 250); }
   else if (what === 'who') record(r);
+  else if (what === 'plain') { r.plain = !r.plain; VAULT.put(r, 'i'); ev.target.textContent = '변신 ' + (r.plain ? '끔' : '켬'); $('recMsg').textContent = r.plain ? '폭탄 돌리기에서 이 목소리는 바꾸지 않고 그대로 나와요.' : '폭탄 돌리기에서 이 목소리가 다람쥐, 거인, 로봇처럼 바뀌어요.'; }
   else if (r.practice || await ask('이 목소리를 지울까요?', VAULT.on ? '저장한 것도 지워지고, 되돌릴 수 없어요.' : '지우면 되돌릴 수 없어요.', '지우기')) { VAULT.remove(r); recs = recs.filter((q) => q !== r); if (shown === r) showBeast(recs[recs.length - 1] || null); drawRecs(); }
 });
 $('recs').addEventListener('input', (ev) => { const r = recById(ev.target.closest('li').dataset.id); r.name = ev.target.value.trim(); VAULT.put(r, 'i'); syncButtons(); });
@@ -162,7 +163,10 @@ function drawKids() {
   list.forEach((u, i) => {
     const p = players[u], at = spot(i, list.length), a = pose.act, lost = pose.kind === 'act' && pose.lost.has(u), look = p.look || 0;
     let x = at.x, y = pose.kind === 'gold' ? 640 + (at.y - 670) * .6 : at.y, tf = '', body, tagY = -172;
-    if (pose.kind === 'gold') { if (!pose.sad) { y -= i % 2 * 12; tagY = -176; } body = ART.kid(look, pose.sad ? {} : { pose: 'up', mood: 'happy' }); }
+    if (pose.kind === 'bomb') {      // facing the class, names under the feet because the bombs are above the heads
+      const wet = pose.wet.has(u), cheer = pose.cheer.has(u), hold = pose.hold.has(u), sh = pose.shield.has(u) && !wet; y -= 16; tagY = 26; if (wet) tf = 'rotate(68 0 -60)';
+      body = ART.kid(look, cheer ? { pose: 'up', mood: 'happy' } : wet || hold ? { pose: 'up', mood: 'tense' } : {}) + (wet ? ART.drops(0, -40) : ''); if (sh) body += '<g transform="translate(16 -84) scale(1.05)" color="#22304a">' + ART.icon('shield').replace('<svg ', '<svg width="48" height="48" ') + '</g>';
+    } else if (pose.kind === 'gold') { if (!pose.sad) { y -= i % 2 * 12; tagY = -176; } body = ART.kid(look, pose.sad ? {} : { pose: 'up', mood: 'happy' }); }
     else if (lost) { tf = 'rotate(68 0 -60)'; body = ART.kid(look, { pose: 'up', mood: 'tense' }); }
     else if (pose.kind === 'act') {
       if (a === 'jump') { y -= 96; tagY = -176; } if (a === 'left') x -= 60; if (a === 'right') x += 60; if (a === 'duck') { tf = 'scale(1.12 .55)'; tagY = -108; } if (a === 'shield') tagY = -204;
@@ -227,13 +231,14 @@ async function start() {
   isle = 100; wall = { sand: 0, rock: 0, coral: 0 }; learned = {}; seen = []; beaten = 0;
   show('lobby', false); show('hud', true); show('endcard', false); show('endBtn', true); show('names', false); show('callout', false); show('gauges', true);
   const up = { status: 'play', game: { phase: 'learn', wave: 0 } };
-  for (const u of order) for (const [k, v] of [['pts', 0], ['got', 0], ['run', null], ['pick', null], ['own', null], ['hit', null], ['gain', null], ['lives', null], ['cheer', null]]) up['players/' + u + '/' + k] = v;
+  for (const u of order) for (const [k, v] of [['pts', 0], ['got', 0], ['run', null], ['pick', null], ['own', null], ['bs', null], ['hit', null], ['gain', null], ['lives', null], ['cheer', null]]) up['players/' + u + '/' + k] = v;
   await save(up); if (!ok()) return;
-  const quizzed = new Set(), easy = level === 'easy';
+  const quizzed = new Set(), bomb = level === 'bomb', easy = bomb || level === 'easy';
   for (let w = 0; w < WAVES; w++) {
-    const cast = chooseBeasts(easy); const two = (b) => cast.findIndex((c) => c.kind === b.kind) !== cast.indexOf(b); beasts = cast.slice().sort((a, b) => two(a) - two(b)).slice(0, 4); foe = { hp: 1, max: 1 }; gauges(); await (easy ? hideTurn(w, cast, ok) : learnTurn(w, ok)); if (!ok()) return;
+    const cast = chooseBeasts(easy); const two = (b) => cast.findIndex((c) => c.kind === b.kind) !== cast.indexOf(b); beasts = cast.slice().sort((a, b) => two(a) - two(b)).slice(0, 4); foe = { hp: 1, max: 1 }; gauges(); dent = 0; await (bomb ? bombIntro(w, ok) : easy ? hideTurn(w, cast, ok) : learnTurn(w, ok)); if (!ok()) return;
+    if (bomb) { await bombTurn(w, sid + '-m' + w, ok); if (!ok()) return; if (isle <= 0) return finish(); }
     const seq = cryOrder(CRIES, cast);
-    for (let n = 0; n < CRIES; n++) { await (easy ? nameTurn : cryTurn)(w, n, cast[seq[n]], sid + '-c' + w + n, ok); if (!ok()) return; if (isle <= 0) return finish(); }
+    for (let n = 0; n < (bomb ? 0 : CRIES); n++) { await (easy ? nameTurn : cryTurn)(w, n, cast[seq[n]], sid + '-c' + w + n, ok); if (!ok()) return; if (isle <= 0) return finish(); }
     const who = w === 1 && nextPair(quizzed) || !easy && nextQuiz(quizzed); if (who) { for (const b of who) quizzed.add(b.id); await quizTurn(who, w + 1, sid + '-q' + w, ok); if (!ok()) return; }
     await buildTurn(w, sid + '-b' + w, ok); if (!ok()) return; if (isle <= 0) return finish();
   }
@@ -250,6 +255,89 @@ async function learnTurn(w, ok) {
     await wait(.7); if (!ok()) return; await wait(SND.play(b.cry) + .6); if (!ok()) return; await wait(SND.play(b.cry) + .8); if (!ok()) return;
   }
   show('callout', false);
+}
+// ---------- The bomb game: friends' voices sit in bombs that are passed around before they burst ----------
+// Sent to the room: who holds which bomb and three friends it can go to. Whose voice is inside is never sent.
+const BOMB = { time: 55, goal: 7, shield: 8 }; let dent = 0, liveBombs = [];      // dent: how much of the monsters' strength this round took away
+async function bombIntro(w, ok) {
+  pose = { kind: 'battle' }; right(''); $('step').textContent = waveName(w); await save(admit({ game: { phase: 'learn', wave: w, bomb: true } })); if (!ok()) return;
+  draw({ kind: 'battle', beasts }); drawKids(); say(w ? '폭탄이 또 날아와요!' : '목소리 폭탄이 날아와요!', w ? '이번에는 더 빨리 터져요' : '휴대폰에서 친구 이름을 눌러 얼른 넘겨요'); await wait(w ? 2.6 : 4.2);
+}
+async function bombTurn(w, q, ok) {
+  const me = {}, slots = [], nextAt = [0, 2500, 5000, 7500], rnd = (a, b) => a + Math.random() * (b - a), xs = [270, 625, 975, 1330].slice(0, beasts.length);
+  let T = 0, serial = 0, playing = 0, sounding = null, backs = 0, sig = '', ownAt = 0;
+  const S = (u) => me[u] || (me[u] = { sh: false, used: 0, i: 0, m: 0, wet: 0, cheer: 0, got: 0 }), on = () => inGame().filter((u) => players[u].on !== false), alive = () => slots.filter(Boolean);
+  const pk = (u) => { const k = players[u] && players[u].pick; return k && k.q === q ? k : {}; }, taps = (u) => Math.max(0, +pk(u).t || 0);
+  const cap = () => { const n = on().length; return n < 6 ? 1 : n < 13 ? 2 : n < 22 ? 3 : 4; }, ownerOf = (r) => hasName(r) && (real().find(([, p]) => p.name.trim() === r.name) || [])[0] || null;
+  const pool = named().length > 1 ? named() : recs;
+  const head = (u) => { const l = inGame(), i = l.indexOf(u), p = spot(Math.max(0, i), Math.max(1, l.length)); return { x: p.x, y: p.y - 16 - 205 * p.s, s: p.s }; };
+  const pay = (up, u, n) => { if (!players[u] || players[u].pts == null) return; reward(up, u, n, q); players[u].pts = (players[u].pts || 0) + n; players[u].got = (players[u].got || 0) + n; };
+  const tell = (up, u, k, n) => { const s = S(u); if (k) s.i++; up['players/' + u + '/bs'] = { q, sh: s.sh, used: s.used, i: s.i, k: k || s.k || null, n: n || 0 }; s.k = k || s.k; };
+  // friends who hold nothing now; those who had few bombs come first
+  function friends(b) { const used = new Set(alive().map((x) => x.u)), all = on().filter((u) => u !== b.u && !used.has(u) && S(u).wet < T), far = all.filter((u) => u !== b.prev); return shuffle(shuffle(far.length ? far : all).sort((a, c) => S(a).got - S(c).got).slice(0, 6)).slice(0, 3); }
+  function send(b, u, from, fly, up) {
+    b.prev = b.u; b.u = u; b.state = 'fly'; b.t = T; b.fly = fly; b.from = from; S(u).got++; const f = friends(b); b.to = f.length ? f : ['beast'];
+    up['game/b/' + b.slot] = { id: b.id, u, p: b.passes, kind: b.kind, to: f.length ? f.map((x) => ({ u: x, n: players[x].name, l: players[x].look || 0 })) : [{ u: 'beast', n: '괴물' }] };
+  }
+  function fx(html, x, y, s) { const e = document.createElementNS('http://www.w3.org/2000/svg', 'g'); e.setAttribute('transform', 'translate(' + Math.max(190, Math.min(1410, x)) + ' ' + y + ') scale(' + (s || 1) + ')'); e.innerHTML = html; layer.front.appendChild(e); setTimeout(() => e.remove(), 1600); }
+  function spawn(slot) {
+    const held = alive().map((b) => b.r), free = pool.filter((r) => !held.includes(r)), r = shuffle(free.length ? free : pool).sort((a, b) => !ownerOf(a) - !ownerOf(b) || (a.shots || 0) - (b.shots || 0))[0], owner = ownerOf(r);
+    const b = { id: ++serial, slot, r, owner, kind: shuffle(ART.ORDER)[0], twist: null, passes: 0, u: null, prev: null, born: T, fuse: rnd(12000, 18000) - w * 1500, heard: 0, plays: 0, el: document.createElementNS('http://www.w3.org/2000/svg', 'g') };
+    const f = friends(b), to = f.find((u) => u !== owner) || f[0]; if (!to) { nextAt[slot] = T + 800; return; }
+    r.shots = (r.shots || 0) + 1; if (!seen.includes(r)) seen.push(r); slots[slot] = b; layer.front.appendChild(b.el); const up = {}; send(b, to, { x: xs[Math.floor(rnd(0, xs.length))], y: 390 }, 900, up); save(up);
+  }
+  const clear = (b) => { b.el.remove(); slots[b.slot] = null; nextAt[b.slot] = T + 1300; if (sounding === b) sounding = null; };
+  function home(b, up) { b.from = { x: b.x, y: b.y }; b.state = 'home'; b.t = T; b.fly = 650; b.u = null; b.x1 = xs[Math.floor(rnd(0, xs.length))]; up['game/b/' + b.slot] = null; }
+  function pass(b, to, paid) {
+    const up = {}, h = head(b.u); if (paid) pay(up, b.u, 2); b.passes++;
+    if (b.passes >= BOMB.goal || to === 'beast') { home(b, up); say(to === 'beast' ? '괴물에게 돌려보내요!' : BOMB.goal + '번 넘기기 성공!', '폭탄이 괴물에게 날아가요'); }
+    else {
+      const busy = (u) => !on().includes(u) || S(u).wet > T || alive().some((x) => x !== b && x.u === u), next = to && b.to.includes(to) && !busy(to) ? to : friends(b)[0];
+      if (!next) home(b, up); else { if (!b.r.plain) { b.twist = shuffle(Object.keys(SND.TWISTS).filter((k) => k !== b.twist))[0]; fx(ART.bubble(SND.TWISTS[b.twist].t), h.x, h.y - 70 * h.s, h.s * 1.1); } b.heard = 0; send(b, next, { x: h.x, y: h.y }, 550, up); }
+    }
+    SND.sfx('whee'); save(up);
+  }
+  function burst(b) {
+    const u = b.u, h = head(u), s = S(u), up = {}, name = players[u] ? players[u].name : ''; clear(b); up['game/b/' + b.slot] = null;
+    playing = T + SND.play(SND.twist(b.r.cry, b.r.plain ? null : 'giant', b.r.plain ? 1 : .85)) * 1000 + 200; SND.sfx('boom');
+    if (s.sh) { s.sh = false; s.used = taps(u); pay(up, u, 2); tell(up, u, 'safe', 2); fx(ART.bang('막았다!', '#14787d'), h.x, h.y + 60 * h.s, h.s * 1.15); say(name + ', 방패로 막았어요!', ''); }
+    else { s.wet = T + 2700; tell(up, u, 'wet'); fx(ART.bang('펑!', '#d0463a'), h.x, h.y + 60 * h.s, h.s * 1.15); const res = hurt(10 / cap()); say(name + ', 물벼락!', label(b.r) + ' 목소리가 펑! ' + res); }
+    save(up);
+  }
+  function claim(u) {
+    const b = alive().find((x) => x.owner === u && x.state !== 'home'), up = {}, s = S(u); if (!b) { tell(up, u, 'miss'); save(up); return; }
+    home(b, up); pay(up, u, 5); s.cheer = T + 1800; tell(up, u, 'good', 5); const h = head(u); fx(ART.bubble('내 목소리다!'), h.x, h.y, h.s * 1.1); say(players[u].name + ' 목소리였어요!', '폭탄이 괴물에게 날아가요'); SND.sfx('good'); save(up);
+  }
+  const owners = (up) => { for (const r of named()) { const u = ownerOf(r); if (u && players[u].own !== q) up['players/' + u + '/own'] = q; } return up; };
+
+  $('step').textContent = waveName(w) + ' · 폭탄 돌리기'; pose = { kind: 'bomb', wet: new Set(), hold: new Set(), shield: new Set(), cheer: new Set() }; draw({ kind: 'battle', beasts }); drawKids();
+  await save(owners(admit({ game: { phase: 'bomb', q, until: NET.now() + BOMB.time * 1000 / FAST } }))); if (!ok()) return;
+  say('폭탄을 넘겨요!', '내 목소리가 들리면 “내 목소리다!”를 눌러요'); bar(BOMB.time); right(''); const t0 = performance.now();
+  while (T < BOMB.time * 1000) {
+    await new Promise((r) => setTimeout(r, 33)); if (!ok()) return; T = (performance.now() - t0) * FAST;
+    if (T > ownAt) { ownAt = T + 1000; const up = owners(admit({})); if (Object.keys(up).length) save(up); }      // someone may have come in late
+    for (let i = 0; i < cap(); i++) if (!slots[i] && T >= nextAt[i] && T < BOMB.time * 1000 - 8000) spawn(i);
+    for (const u of on()) { const s = S(u), k = pk(u); if (!s.sh && taps(u) - s.used >= BOMB.shield) { s.sh = true; const up = {}; tell(up, u); save(up); } if ((+k.m || 0) > s.m) { s.m = +k.m; claim(u); } }
+    for (const b of alive()) {
+      const age = (T - b.born) / b.fuse; let s, rot = 0;
+      if (b.state !== 'held') {
+        const f = Math.min(1, (T - b.t) / b.fly), h = b.state === 'fly' ? head(b.u) : { x: b.x1, y: 390, s: 1 }; s = h.s; b.x = b.from.x + (h.x - b.from.x) * f; b.y = b.from.y + (h.y - b.from.y) * f - Math.sin(Math.PI * f) * 150; rot = f * 360 * (h.x < b.from.x ? -1 : 1);
+        if (f === 1 && b.state === 'home') { clear(b); backs++; dent = Math.min(.6, dent + .15 / cap()); foe = { hp: 1 - dent, max: 1 }; gauges(); right('돌려보낸 폭탄 ' + backs); fx(ART.bang('명중!', '#e98433'), h.x, h.y + 40, 1); layer.back.classList.remove('shake'); void layer.back.getBoundingClientRect(); layer.back.classList.add('shake'); SND.sfx('hit'); continue; }
+        if (f === 1) { b.state = 'held'; b.at = T; if (b.born + b.fuse < T + 3200) b.fuse = T + 3200 - b.born; }
+      } else {
+        const k = pk(b.u), h = head(b.u), shake = age > .6 ? (age - .6) * 16 : 0; s = h.s; b.x = h.x + Math.sin(T / 24) * shake; b.y = h.y + Math.sin(T / 160) * 4;
+        if (k.x === b.id + '-' + b.passes) { pass(b, k.to, true); continue; } if (!on().includes(b.u) && T - b.at > 1200) { pass(b, null); continue; } if (age >= 1) { burst(b); continue; }
+      }
+      const mood = age < .45 ? 0 : age < .75 ? 1 : 2, loud = sounding === b && T < playing; if (b.look !== mood + '' + loud) { b.look = mood + '' + loud; b.el.innerHTML = (loud ? '<circle r="82" fill="none" stroke="#fffdf6" stroke-width="9" stroke-dasharray="26 17"/>' : '') + ART.bomb(b.kind, mood); }
+      b.el.setAttribute('transform', 'translate(' + b.x.toFixed(1) + ' ' + b.y.toFixed(1) + ') rotate(' + rot.toFixed(0) + ') scale(' + (s * (.9 + Math.min(1, age) * .5 + Math.sin(T / (age > .7 ? 45 : 110)) * .05)).toFixed(3) + ')');
+    }
+    // one voice at a time: bombs that were not heard since the last pass come first
+    if (T >= playing) { const l = alive().filter((b) => b.state !== 'home').sort((a, b) => a.heard - b.heard); sounding = l[0] || null; if (sounding) { const b = sounding, clip = b.r.who && b.plays % 2 ? b.r.who : b.r.cry; b.plays++; b.heard = T; playing = T + SND.play(b.r.plain ? clip : SND.twist(clip, b.twist, 1 + b.passes * .03)) * 1000 + 150; } }
+    const l = inGame(); pose.hold = new Set(alive().filter((b) => b.state === 'held').map((b) => b.u)); pose.wet = new Set(l.filter((u) => S(u).wet > T)); pose.cheer = new Set(l.filter((u) => S(u).cheer > T)); pose.shield = new Set(l.filter((u) => S(u).sh));
+    const now = [pose.hold, pose.wet, pose.cheer, pose.shield].map((x) => [...x].join()).join('|'); if (now !== sig) { sig = now; drawKids(); } liveBombs = alive();
+  }
+  for (const b of alive()) b.el.remove(); liveBombs = []; SND.stop(); bar(0); pose.hold = new Set(); pose.wet = new Set(); drawKids(); const gift = Math.min(4, backs), up = { game: { phase: 'rest', bomb: true, n: gift } }; if (gift) for (const u of inGame()) pay(up, u, gift);
+  say('시간 끝!', backs ? '폭탄 ' + backs + '개를 돌려보내서 모두 +' + gift + '점!' : '남은 폭탄은 푸시식 꺼졌어요'); await save(up); await wait(3); pose = {};
 }
 // ---------- The name game ----------
 // friends' voices need no introduction; monsters without a friend's name are introduced first
@@ -360,7 +448,7 @@ async function choirTurn(q, ok) {
 }
 // everyone spends points on attacks or walls, then the monsters strike back with whatever strength is left
 async function buildTurn(w, q, ok) {
-  const total = 20, n = crowd(); foe = { max: n * (2.8 + w * .4), hp: n * (2.8 + w * .4) }; gauges();
+  const total = 20, n = crowd(); foe = { max: n * (2.8 + w * .4), hp: n * (2.8 + w * .4) * (1 - dent) }; gauges();
   $('step').textContent = waveName(w) + ' · 반격할 시간'; right(''); pose = { kind: 'battle', q }; draw({ kind: 'battle', beasts }); say('공격할까요, 지킬까요?', '휴대폰에서 골라요');
   const up = admit({ game: { phase: 'build', q, until: NET.now() + total * 1000 / FAST } });
   for (const [u, p] of real()) if ((p.pts || 0) < 2) up['players/' + u + '/pts'] = 2;      // nobody has to sit this out
@@ -405,5 +493,5 @@ function finish(early) {
   if (!NET.configured()) { $('loadErr').textContent = 'js/config.js에 서버 설정이 없어요.'; return; }
   try { await NET.init(); attach(await openRoom()); show('loading', false); show('lobby', true); drawRecs(); $('recMsg').textContent = '버튼을 누르고 2초 동안 “크아앙!”, “뿌우~”처럼 괴물 소리를 내요.'; } catch (e) { $('loadErr').textContent = NET.errorText(e); }
 })();
-if (window.__silentTest) window.__host = { get players() { return players; }, get recs() { return recs; }, get beasts() { return beasts; }, get running() { return running; }, get act() { return testAct; }, get state() { return { isle, wall, foe, beaten, seen: seen.length }; }, set isle(v) { isle = v; } };
+if (window.__silentTest) window.__host = { get bombs() { return liveBombs; }, get players() { return players; }, get recs() { return recs; }, get beasts() { return beasts; }, get running() { return running; }, get act() { return testAct; }, get state() { return { isle, wall, foe, beaten, seen: seen.length }; }, set isle(v) { isle = v; } };
 })();

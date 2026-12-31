@@ -30,7 +30,14 @@ SND.mix = function (parts) {
 };
 // the choir: voices join one after another, then everybody cries together
 SND.choir = (list) => SND.mix(list.map((pcm, i) => ({ pcm, at: i * 2 / list.length })).concat(list.map((pcm) => ({ pcm, at: 2.5 }))));
-const TUNES = { good: [[660, 0, .12], [880, .1, .2]], splash: [[300, 0, .1], [190, .08, .22]], tick: [[740, 0, .05]], hit: [[130, 0, .3], [90, .16, .3]], build: [[220, 0, .09], [220, .16, .09], [330, .32, .16]], win: [[523, 0, .15], [659, .14, .15], [784, .28, .15], [1047, .42, .4]] };
+// a changed voice for the bomb game: faster and higher, slower and lower, buzzing, or backwards
+SND.TWISTS = { squirrel: { t: '다람쥐!', r: 1.6 }, giant: { t: '거인!', r: .66 }, robot: { t: '로봇!', r: 1 }, back: { t: '거꾸로!', r: 1.05 } };
+SND.twist = function (pcm, kind, speed) {
+  const r = (kind ? SND.TWISTS[kind].r : 1) * (speed || 1), x = new Float32Array(Math.max(1, Math.floor((pcm.length - 1) / r)));
+  for (let i = 0; i < x.length; i++) { const p = i * r, j = p | 0, f = p - j, a = kind === 'back' ? pcm[pcm.length - 1 - j] : pcm[j], b = kind === 'back' ? pcm[pcm.length - 2 - j] : pcm[j + 1]; x[i] = (a * (1 - f) + (b || 0) * f) * (kind === 'robot' && i * 124 / SR % 2 >= 1 ? .15 : 1); }
+  return x;
+};
+const TUNES = { boom: [[95, 0, .5], [60, .05, .7]], whee: [[500, 0, .08], [760, .06, .1]], good: [[660, 0, .12], [880, .1, .2]], splash: [[300, 0, .1], [190, .08, .22]], tick: [[740, 0, .05]], hit: [[130, 0, .3], [90, .16, .3]], build: [[220, 0, .09], [220, .16, .09], [330, .32, .16]], win: [[523, 0, .15], [659, .14, .15], [784, .28, .15], [1047, .42, .4]] };
 SND.sfx = function (name) {
   if (SILENT || SND.muted || !SND.ctx) return;
   for (const [f, at, len] of TUNES[name]) { const t = SND.ctx.currentTime + at, o = SND.ctx.createOscillator(), v = SND.ctx.createGain(); o.type = 'triangle'; o.frequency.value = f; v.gain.setValueAtTime(.16, t); v.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(v); v.connect(SND.ctx.destination); o.start(t); o.stop(t + len); }

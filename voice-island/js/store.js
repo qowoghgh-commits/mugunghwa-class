@@ -32,7 +32,7 @@ V.open = async function (cls, pass, create) {
   if (!data && !create) throw { mine: '그런 반을 찾지 못했어요. 반 이름과 비밀번호를 다시 확인해 주세요.' };
   if (data && create) throw { mine: '이미 만든 반이에요. “저장한 반 열기”를 눌러 주세요.' };
   for (const id of Object.keys(data && data.r || {}).sort()) {
-    try { const d = data.r[id], i = JSON.parse(dec.decode(await unlock(d.i, id + 'i', s.key))); list.push({ id, name: String(i.name || ''), kind: i.kind, cry: unpack(await unlock(d.c, id + 'c', s.key)), who: d.w ? unpack(await unlock(d.w, id + 'w', s.key)) : null }); } catch (e) { broken++; }
+    try { const d = data.r[id], i = JSON.parse(dec.decode(await unlock(d.i, id + 'i', s.key))); list.push({ id, name: String(i.name || ''), kind: i.kind, plain: !!i.plain, cry: unpack(await unlock(d.c, id + 'c', s.key)), who: d.w ? unpack(await unlock(d.w, id + 'w', s.key)) : null }); } catch (e) { broken++; }
   }
   key = s.key;
   if (create) { try { await at.child('m').set(await lock(enc.encode(JSON.stringify({ v: 1 })), 'm')); } catch (e) { key = null; throw e; } }
@@ -52,7 +52,7 @@ async function run() {
     const [id, d] = dirty.entries().next().value, at = ref; if (!at) return; dirty.delete(id);
     try {
       if (gone.has(id)) { await at.child('r/' + id).remove(); continue; }
-      const r = d.rec, up = {}; for (const p of d.parts) { if (p === 'w' && !r.who) continue; up[p] = await lock(p === 'i' ? enc.encode(JSON.stringify({ name: r.name, kind: r.kind })) : pack(p === 'c' ? r.cry : r.who), id + p); }
+      const r = d.rec, up = {}; for (const p of d.parts) { if (p === 'w' && !r.who) continue; up[p] = await lock(p === 'i' ? enc.encode(JSON.stringify({ name: r.name, kind: r.kind, plain: !!r.plain })) : pack(p === 'c' ? r.cry : r.who), id + p); }
       if (ref !== at) return; if (gone.has(id)) { dirty.set(id, d); continue; }
       if (Object.keys(up).length) await at.child('r/' + id).update(up);
     } catch (e) {
