@@ -1,5 +1,5 @@
-// Recording and playing on the teacher screen. Recordings live only in this page's memory:
-// they are never stored and never sent anywhere, and closing the page erases them.
+// Recording and playing on the teacher screen. Recordings live in this page's memory and closing it erases them,
+// unless the teacher opens a class: then store.js also keeps them on the server, locked with a password.
 (function () {
 'use strict';
 const SR = 24000, F = SR / 100, SILENT = !!window.__silentTest;

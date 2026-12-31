@@ -92,6 +92,7 @@ function render() {
   if (!g) { art('day', me({ mood: 'normal' })); text('섬에 도착했어요!', '선생님이 시작하기를 기다려요.'); return pad('none', ''); }
   if (mine.pts == null) { art('day', me({})); text(ph === 'end' ? '다음 판에 같이 해요' : '곧 함께해요', ph === 'end' ? '' : '다음 울음소리부터 할 수 있어요.'); return pad('none', ''); }
   if (ph === 'end') { $('points').hidden = true; art('gold', me(g.lost ? {} : { pose: 'up', mood: 'happy' }, 470)); text(g.lost ? '섬이 물에 잠겼어요' : '섬을 지켰어요!', '내가 모은 점수는 모두 ' + (mine.got || 0) + '점이에요.'); return pad('none', ''); }
+  if (g.easy) return nameGame(g, ph);
   if (ph === 'learn') { art('day', me({ mood: 'normal' })); text('큰 화면을 보세요', '울음소리마다 할 일이 달라요.'); return moves(false); }
   if (g.quiz) { art('fog', me({ pose: 'listen' })); text(g.two ? '두 괴물이 합체했어요!' : '가면 벗기기 퀴즈!', g.two ? '둘 다 맞히면 5점이에요.' : '맞히면 3점을 받아요.'); return pad('none', ''); }
   if (ph === 'quiz' || ph === 'reveal') {
@@ -114,15 +115,27 @@ function render() {
     return moves(false);
   }
 }
+// the name game: hear a voice on the big screen and choose whose it is
+function nameGame(g, ph) {
+  if (ph === 'learn') { art('day', me({ mood: 'normal' })); text('큰 화면을 보세요', '누구 목소리인지 이름을 골라요.'); return pad('none', ''); }
+  if (ph === 'ready') { art('fog', me({ pose: 'listen', mood: 'tense' })); text('귀를 기울여요'); return pad('none', ''); }
+  const own = mine.own === g.q, open = ph === 'cry', ans = open ? '' : g.opts[g.right], n = gained(), hit = mine.hit === g.q;
+  if (own) { art(open ? 'fog' : 'day', me({ mood: open ? 'tense' : 'happy' })); text(open ? '쉿! 내 목소리예요' : '목소리를 빌려줘서 고마워요!', open ? '모르는 척 시치미를 떼요.' : n ? '+' + n.n + '점' : ''); return pad('none', ''); }
+  if (open) { art('fog', me({ pose: 'listen', mood: 'tense' })); text('누구 목소리일까요?', picked().length ? '바꾸고 싶으면 다시 눌러요.' : '이름을 하나 골라요.'); }
+  else if (hit) { art('day', me({ pose: 'up', mood: 'tense' }, 470, 'rotate(68 0 -60)') + '<g transform="translate(300 420) scale(2)">' + ART.drops(0, 0) + '</g>'); text('앗, 물벼락!', '정답은 ' + ans); }
+  else if (n) { const m = MOVED[g.act]; art('day', me({ pose: m[0], mood: 'happy' }, m[1], m[2])); text('맞혔어요!', '+' + n.n + '점' + (n.run ? ' · ' + n.run + '번 연속!' : '')); }
+  else { art('day', me({})); text('정답은 ' + ans, '이제 같이 해요.'); }
+  pad('name' + g.q, g.opts.map((x, i) => '<button type="button" data-a="' + i + '">' + esc(x) + '</button>').join(''), g.opts.length > 4 ? '' : g.opts.length < 4 ? 'one' : 'two'); mark(open);
+}
 let timerId = 0, until = null;
 function timer(t) { t = t || 0; if (t === until) return; until = t; clearInterval(timerId); const b = $('leftBar'); if (!t) { b.style.transform = 'scaleX(0)'; return; } const total = Math.max(1, t - NET.now()), tick = () => { b.style.transform = 'scaleX(' + Math.max(0, Math.min(1, (t - NET.now()) / total)) + ')'; }; tick(); timerId = setInterval(tick, 80); }
 
 // ---------- Buttons ----------
-function choose(a) { if (!game || (game.phase !== 'cry' && game.phase !== 'quiz')) return; let v = game.phase === 'quiz' ? +a : a; if (game.two) { const l = picked(); v = (l.includes(a) ? l.filter((x) => x !== a) : l.concat(a).slice(-2)).join(','); } if (v === myPick) return; myPick = v; render(); meRef().child('pick').set({ q: game.q, a: v }).catch(() => { myPick = null; render(); $('sub').textContent = '보내지 못했어요. 다시 눌러 주세요.'; }); }
+function choose(a) { if (!game || (game.phase !== 'cry' && game.phase !== 'quiz')) return; let v = game.opts ? +a : a; if (game.two) { const l = picked(); v = (l.includes(a) ? l.filter((x) => x !== a) : l.concat(a).slice(-2)).join(','); } if (v === myPick) return; myPick = v; render(); meRef().child('pick').set({ q: game.q, a: v }).catch(() => { myPick = null; render(); $('sub').textContent = '보내지 못했어요. 다시 눌러 주세요.'; }); }
 $('pad').addEventListener('click', (ev) => {
   const b = ev.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.a != null) return choose(b.dataset.a);
   if (b.dataset.buy) shop(b.dataset.buy); if (b.dataset.tap) tap();
 });
-addEventListener('keydown', (ev) => { if (state !== 'in' || !game || game.phase !== 'cry' || !mine || mine.pts == null) return; const a = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', ArrowDown: 'duck' }[ev.key]; if (a) { ev.preventDefault(); choose(a); } });
+addEventListener('keydown', (ev) => { if (state !== 'in' || !game || game.phase !== 'cry' || game.easy || !mine || mine.pts == null) return; const a = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', ArrowDown: 'duck' }[ev.key]; if (a) { ev.preventDefault(); choose(a); } });
 })();

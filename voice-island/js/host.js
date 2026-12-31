@@ -1,5 +1,6 @@
 // Teacher screen: records the cries, makes the room and runs the game.
-// Sent to the server: names, the buttons pressed, points and the quiz choices. Never the voices.
+// Sent to the room: names, the buttons pressed, points and the quiz choices. Never the voices.
+// Only if the teacher opens a class are the voices also kept on the server, locked with the password (store.js).
 (function () {
 'use strict';
 const $ = (id) => document.getElementById(id), show = (id, on) => { $(id).hidden = !on; }, esc = ART.esc;
@@ -35,8 +36,12 @@ function syncButtons() {
   const on = SND.recording; $('recBtn').textContent = on ? '■ 다 했어요' : '● 울음소리 녹음'; $('recBtn').disabled = busy && !on || !on && recs.length >= MAX_RECS;
   document.querySelectorAll('#recs button').forEach((b) => { b.disabled = busy; }); $('practiceBtn').disabled = busy; show('practiceBtn', recs.length < PRACTICE);
   const n = real().length; $('startBtn').disabled = busy || !n || recs.length < 2;
-  $('startNote').textContent = recs.length < 2 ? '괴물이 2마리 이상 필요해요' : !n ? '학생이 들어오면 출발할 수 있어요' : quizReady() ? '퀴즈도 나와요' : '이름을 적은 목소리가 있으면 퀴즈도 나와요';
+  $('startNote').textContent = recs.length < 2 ? '괴물이 2마리 이상 필요해요' : !n ? '학생이 들어오면 출발할 수 있어요' : level === 'easy' ? (named().length > 1 ? '친구 이름을 보고 맞혀요' : '목소리에 이름을 적으면 친구 이름으로 맞혀요') : quizReady() ? '퀴즈도 나와요' : '이름을 적은 목소리가 있으면 퀴즈도 나와요';
 }
+// easy: hear a voice and choose its owner from a few names. hard: remember which move belongs to which cry.
+let level = 'easy'; try { if (localStorage.getItem('vi.level') === 'hard') level = 'hard'; } catch (e) {}
+document.querySelectorAll('[name=level]').forEach((r) => { r.checked = r.value === level; r.addEventListener('change', () => { level = r.value; try { localStorage.setItem('vi.level', level); } catch (e) {} syncButtons(); }); });
+const named = () => recs.filter((r) => !r.practice && r.name), hasName = (b) => !b.practice && !!b.name, label = (b) => hasName(b) ? b.name : ART.KINDS[b.kind].name;
 const quizReady = () => recs.some((r) => !r.practice && r.name) && names().length > 1;
 const names = () => [...new Set(real().map(([, p]) => p.name.trim()).concat(recs.filter((r) => !r.practice && r.name).map((r) => r.name)))];
 function showBeast(r, sound) { shown = r; draw({ kind: 'lobby', beasts: r ? [r] : [], sound }); $('wavebox').innerHTML = r ? ART.wave(r) : ''; }
@@ -48,8 +53,8 @@ async function record(target) {
   try {
     let first = true;
     const pcm = await SND.record(target ? 2.6 : 2.2, (v, left) => { if (first) { first = false; show('meter', true); syncButtons(); } $('level').style.width = v * 100 + '%'; $('recMsg').textContent = (target ? '지금 “나는 누구게?”라고 말해요! ' : '지금 괴물처럼 울어요! ') + left.toFixed(1) + '초'; });
-    if (target) { target.who = pcm; $('recMsg').textContent = '좋아요! 이 말은 퀴즈에서만 나와요.'; }
-    else { const r = Object.assign({ id: 'r' + Date.now().toString(36), name: '', kind: freeKind(), cry: pcm, who: null }, SND.shape(pcm)); recs.push(r); showBeast(r); $('recMsg').textContent = '괴물이 태어났어요! 이름을 적고 “나는 누구게?”도 녹음해 주세요.'; }
+    if (target) { target.who = pcm; VAULT.put(target, 'w'); $('recMsg').textContent = '좋아요! 이 말은 이름을 맞힐 때 힌트로 나와요.'; }
+    else { const r = Object.assign({ id: 'r' + Date.now().toString(36), name: '', kind: freeKind(), cry: pcm, who: null }, SND.shape(pcm)); recs.push(r); VAULT.put(r, 'ic'); showBeast(r); $('recMsg').textContent = '괴물이 태어났어요! 이름을 적고 “나는 누구게?”도 녹음해 주세요.'; }
   } catch (e) { $('recMsg').textContent = SND.errorText(e); }
   busy = false; recFor = null; show('meter', false); drawRecs();
   if (!target && recs.length && !recs[recs.length - 1].name) { const box = $('recs').firstElementChild.querySelector('input'); if (box) box.focus(); }
@@ -59,16 +64,45 @@ $('recs').addEventListener('click', async (ev) => {
   const what = ev.target.dataset.do; if (!what || busy) return; const r = recById(ev.target.closest('li').dataset.id);
   if (what === 'play') { const d = hear(r); if (r.who) setTimeout(() => { if (!running && !busy && shown === r) hear(r, 'who'); }, d * 1000 + 250); }
   else if (what === 'who') record(r);
-  else if (r.practice || await ask('이 목소리를 지울까요?', '지우면 되돌릴 수 없어요.', '지우기')) { recs = recs.filter((q) => q !== r); if (shown === r) showBeast(recs[recs.length - 1] || null); drawRecs(); }
+  else if (r.practice || await ask('이 목소리를 지울까요?', VAULT.on ? '저장한 것도 지워지고, 되돌릴 수 없어요.' : '지우면 되돌릴 수 없어요.', '지우기')) { VAULT.remove(r); recs = recs.filter((q) => q !== r); if (shown === r) showBeast(recs[recs.length - 1] || null); drawRecs(); }
 });
-$('recs').addEventListener('input', (ev) => { recById(ev.target.closest('li').dataset.id).name = ev.target.value.trim(); syncButtons(); });
+$('recs').addEventListener('input', (ev) => { const r = recById(ev.target.closest('li').dataset.id); r.name = ev.target.value.trim(); VAULT.put(r, 'i'); syncButtons(); });
 $('recs').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.target.blur(); });
 $('maskBtn').addEventListener('click', () => { const m = $('recs').classList.toggle('masked'); $('maskBtn').textContent = m ? '이름 보기' : '이름 가리기'; });
 $('practiceBtn').addEventListener('click', () => {
   for (const kind of ART.ORDER.slice(0, PRACTICE)) { if (recs.length >= PRACTICE || recs.some((r) => r.kind === kind)) continue; const cry = SND.practice(kind); recs.push(Object.assign({ id: 'p' + kind, name: '', kind, practice: true, cry, who: null }, SND.shape(cry))); }
-  $('recMsg').textContent = '기계 소리로 만든 연습용 괴물이에요. 퀴즈에는 나오지 않아요.'; showBeast(recs[recs.length - 1]); drawRecs();
+  $('recMsg').textContent = '기계 소리로 만든 연습용 괴물이에요. 친구 목소리를 녹음하면 더 재미있어요.'; showBeast(recs[recs.length - 1]); drawRecs();
 });
-addEventListener('beforeunload', (ev) => { if (recs.some((r) => !r.practice)) { ev.preventDefault(); ev.returnValue = ''; } });
+addEventListener('beforeunload', (ev) => { if (VAULT.on ? VAULT.busy() : recs.some((r) => !r.practice)) { ev.preventDefault(); ev.returnValue = ''; } });
+
+// ---------- Saved classes ----------
+VAULT.changed = () => {
+  const on = VAULT.on, bad = VAULT.state === 'error'; $('vault').classList.toggle('bad', bad);
+  $('vaultText').textContent = !on ? '지금은 이 창에만 있어요. 창을 닫으면 지워져요.' : VAULT.cls + ' · ' + (bad ? '저장하지 못했어요. ' + VAULT.error : VAULT.state === 'saving' ? '저장하는 중이에요' : '저장됐어요 ✓');
+  show('vaultOpen', !on); show('vaultNew', !on); show('vaultRetry', bad); show('vaultClose', on); show('vaultWipe', on);
+};
+VAULT.changed(); let making = false;
+function vaultDialog(create) {
+  if (busy) return; making = create; $('vaultTitle').textContent = create ? '새 반 저장하기' : '저장한 반 열기'; $('vaultHelp').textContent = create ? '목소리를 비밀번호로 잠가서 서버에 저장해요. 비밀번호를 잊으면 아무도 되살릴 수 없으니 꼭 적어 두세요.' : '저장할 때 쓴 반 이름과 비밀번호를 넣어요.';
+  $('vaultGo').textContent = create ? '저장하기' : '열기'; show('vaultAgainRow', create); show('vaultOkRow', create); $('vaultPass').value = $('vaultAgain').value = $('vaultErr').textContent = ''; $('vaultOk').checked = false; $('vaultDlg').showModal(); $('vaultCls').focus();
+}
+$('vaultOpen').addEventListener('click', () => vaultDialog(false)); $('vaultNew').addEventListener('click', () => vaultDialog(true)); $('vaultNo').addEventListener('click', () => $('vaultDlg').close()); $('vaultRetry').addEventListener('click', () => VAULT.retry());
+$('vaultDlg').addEventListener('cancel', (ev) => { if ($('vaultGo').disabled) ev.preventDefault(); });
+$('vaultForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault(); if ($('vaultGo').disabled) return; const cls = $('vaultCls').value.trim(), pass = $('vaultPass').value, err = $('vaultErr'); err.textContent = '';
+  if (!cls) { err.textContent = '반 이름을 써 주세요.'; return; } if (pass.length < (making ? 8 : 1)) { err.textContent = making ? '비밀번호는 8글자 이상으로 해 주세요.' : '비밀번호를 써 주세요.'; return; }
+  if (making && pass !== $('vaultAgain').value) { err.textContent = '두 비밀번호가 달라요.'; return; } if (making && !$('vaultOk').checked) { err.textContent = '저장해도 되는지 확인한 뒤 체크해 주세요.'; return; }
+  const was = $('vaultGo').textContent; $('vaultGo').disabled = $('vaultNo').disabled = true; $('vaultGo').textContent = '잠깐만요';
+  try {
+    const list = await VAULT.open(cls, pass, making), here = recs.filter((r) => !r.practice);
+    recs = list.map((r) => Object.assign(r, { kind: ART.KINDS[r.kind] ? r.kind : ART.ORDER[0] }, SND.shape(r.cry))).concat(recs); for (const r of here) VAULT.put(r, r.who ? 'icw' : 'ic');      // what was just recorded joins the class
+    $('recMsg').textContent = (making ? '반을 만들었어요. 이제 녹음하면 저절로 저장돼요.' : '목소리 ' + list.length + '개를 열었어요.') + (VAULT.broken ? ' ' + VAULT.broken + '개는 열지 못했어요.' : ''); $('vaultDlg').close(); showBeast(recs[recs.length - 1] || null); drawRecs();
+  } catch (e) { err.textContent = e && e.mine ? e.mine : NET.errorText(e); }
+  $('vaultPass').value = $('vaultAgain').value = ''; $('vaultGo').disabled = $('vaultNo').disabled = false; $('vaultGo').textContent = was;
+});
+const emptyRecs = () => { recs = recs.filter((r) => r.practice); showBeast(null); drawRecs(); };
+$('vaultClose').addEventListener('click', async () => { if (busy) return; if (VAULT.busy() && !await ask('아직 저장하지 못한 것이 있어요', '지금 닫으면 저장하지 못한 목소리는 지워져요.', '그래도 닫기')) return; VAULT.close(); emptyRecs(); $('recMsg').textContent = '반을 닫았어요. 저장한 목소리는 서버에 있어요.'; });
+$('vaultWipe').addEventListener('click', async () => { if (busy || !await ask('저장한 목소리를 모두 지울까요?', VAULT.cls + '의 목소리가 서버와 이 창에서 모두 지워져요. 되돌릴 수 없어요.', '모두 지우기')) return; try { await VAULT.wipe(); emptyRecs(); $('recMsg').textContent = '모두 지웠어요.'; } catch (e) { $('recMsg').textContent = NET.errorText(e); } });
 
 // ---------- Room ----------
 async function createRoom() {
@@ -171,10 +205,12 @@ $('endBtn').addEventListener('click', async () => { if (await ask('게임을 끝
 function toLobby() { gid++; running = over = false; SND.stop(); bar(0); save({ game: null, status: 'lobby' }); show('hud', false); show('lobby', true); drawRecs(); showBeast(recs[recs.length - 1] || null); }
 let learned = {}, seen = [], beaten = 0;
 // up to four monsters: voices heard least come first, all with different moves and, if possible, different looks
-function chooseBeasts() {
-  const pool = shuffle(recs).sort((a, b) => !!a.practice - !!b.practice || (a.plays || 0) - (b.plays || 0) || !a.name - !b.name), take = [];
-  for (const r of pool) if (take.length < 4 && !take.some((t) => t.kind === r.kind)) take.push(r);
-  for (const r of pool) if (take.length < 4 && !take.includes(r)) take.push(r);
+// (the name game uses five, so that every cry of a wave can be a different friend)
+function chooseBeasts(easy) {
+  const max = easy ? CRIES : 4, from = easy && named().length > 1 ? named() : recs;
+  const pool = shuffle(from).sort((a, b) => !!a.practice - !!b.practice || (a.plays || 0) - (b.plays || 0) || !a.name - !b.name), take = easy ? pool.slice(0, max) : [];
+  for (const r of pool) if (take.length < max && !take.some((t) => t.kind === r.kind)) take.push(r);
+  for (const r of pool) if (take.length < max && !take.includes(r)) take.push(r);
   const used = new Set(), out = [];
   for (const r of take.sort((a, b) => !learned[a.id] - !learned[b.id])) {
     let act = learned[r.id] || ART.KINDS[r.kind].act; if (used.has(act)) act = shuffle(Object.keys(ART.ACTS)).find((a) => !used.has(a)); used.add(act);
@@ -183,7 +219,7 @@ function chooseBeasts() {
   return shuffle(out);
 }
 // every monster comes about equally often and never three times in a row
-function cryOrder(n) { let out; do { out = []; while (out.length < n) out.push(...shuffle(beasts.map((_, i) => i))); out.length = n; } while (beasts.length > 1 && out.some((v, i) => i > 1 && v === out[i - 1] && v === out[i - 2])); return out; }
+function cryOrder(n, cast) { let out; do { out = []; while (out.length < n) out.push(...shuffle(cast.map((_, i) => i))); out.length = n; } while (cast.length > 1 && out.some((v, i) => i > 1 && v === out[i - 1] && v === out[i - 2])); return out; }
 function admit(up) { for (const [u, p] of real()) { if (!order.includes(u)) order.push(u); if (p.pts == null) { up['players/' + u + '/pts'] = 0; up['players/' + u + '/got'] = 0; } } return up; }
 async function start() {
   if (busy || !real().length || recs.length < 2) return;
@@ -193,12 +229,12 @@ async function start() {
   const up = { status: 'play', game: { phase: 'learn', wave: 0 } };
   for (const u of order) for (const [k, v] of [['pts', 0], ['got', 0], ['run', null], ['pick', null], ['own', null], ['hit', null], ['gain', null], ['lives', null], ['cheer', null]]) up['players/' + u + '/' + k] = v;
   await save(up); if (!ok()) return;
-  const quizzed = new Set();
+  const quizzed = new Set(), easy = level === 'easy';
   for (let w = 0; w < WAVES; w++) {
-    beasts = chooseBeasts(); foe = { hp: 1, max: 1 }; gauges(); await learnTurn(w, ok); if (!ok()) return;
-    const seq = cryOrder(CRIES);
-    for (let n = 0; n < CRIES; n++) { await cryTurn(w, n, beasts[seq[n]], sid + '-c' + w + n, ok); if (!ok()) return; if (isle <= 0) return finish(); }
-    const who = w === 1 && nextPair(quizzed) || nextQuiz(quizzed); if (who) { for (const b of who) quizzed.add(b.id); await quizTurn(who, w + 1, sid + '-q' + w, ok); if (!ok()) return; }
+    const cast = chooseBeasts(easy); const two = (b) => cast.findIndex((c) => c.kind === b.kind) !== cast.indexOf(b); beasts = cast.slice().sort((a, b) => two(a) - two(b)).slice(0, 4); foe = { hp: 1, max: 1 }; gauges(); await (easy ? hideTurn(w, cast, ok) : learnTurn(w, ok)); if (!ok()) return;
+    const seq = cryOrder(CRIES, cast);
+    for (let n = 0; n < CRIES; n++) { await (easy ? nameTurn : cryTurn)(w, n, cast[seq[n]], sid + '-c' + w + n, ok); if (!ok()) return; if (isle <= 0) return finish(); }
+    const who = w === 1 && nextPair(quizzed) || !easy && nextQuiz(quizzed); if (who) { for (const b of who) quizzed.add(b.id); await quizTurn(who, w + 1, sid + '-q' + w, ok); if (!ok()) return; }
     await buildTurn(w, sid + '-b' + w, ok); if (!ok()) return; if (isle <= 0) return finish();
   }
   finish();
@@ -214,6 +250,45 @@ async function learnTurn(w, ok) {
     await wait(.7); if (!ok()) return; await wait(SND.play(b.cry) + .6); if (!ok()) return; await wait(SND.play(b.cry) + .8); if (!ok()) return;
   }
   show('callout', false);
+}
+// ---------- The name game ----------
+// friends' voices need no introduction; monsters without a friend's name are introduced first
+async function hideTurn(w, cast, ok) {
+  pose = {}; right(''); $('step').textContent = waveName(w); await save(admit({ game: { phase: 'learn', wave: w, easy: true } })); if (!ok()) return;
+  const fresh = cast.filter((b) => b.fresh && !hasName(b));
+  for (const b of fresh) {
+    draw({ kind: 'lobby', beasts: [b], x: 480, sound: true }); say('이 괴물의 이름을 기억해요!'); $('callout').innerHTML = '<div class="card"><p>이 목소리는</p><div class="act">' + label(b) + '</div></div>'; show('callout', true);
+    await wait(.7); if (!ok()) return; await wait(SND.play(b.cry) + .6); if (!ok()) return; await wait(SND.play(b.cry) + .8); if (!ok()) return;
+  }
+  show('callout', false); pose = { kind: 'fog' }; draw({ kind: 'fog' }); drawKids(); say(w ? '괴물들이 또 숨었어요!' : '괴물들이 안개 속에 숨었어요!', '누구 목소리인지 맞히면 공격을 피해요', true); await wait(3);
+}
+async function nameTurn(w, n, b, q, ok) {
+  const own = hasName(b), name = label(b), clips = own && b.who ? [b.cry, b.who, b.who] : [b.cry, b.cry], lens = clips.map((c) => c.length / 24000), total = lens.reduce((s, l) => s + l + .8, 0) + 6;
+  const others = shuffle((own ? names() : recs.filter((r) => !hasName(r)).map(label)).filter((x) => x !== name)), spare = shuffle(Object.values(ART.KINDS).map((k) => k.name).filter((x) => x !== name && !others.includes(x)));
+  const opts = shuffle([name, ...[...new Set(others), ...(others.length < 2 ? spare : [])].slice(0, [2, 3, 5][w])]), yes = opts.indexOf(name); testAct = yes;
+  const owner = own ? (real().find(([, p]) => p.name.trim() === name) || [])[0] : null;
+  const mask = Object.assign({}, b, { kind: shuffle(ART.ORDER)[0] }), scene = { kind: 'quiz', beasts: [mask], x: 430, s: 1.15, look: { mask: true } };      // a false body, so that only the voice gives it away
+  $('step').textContent = waveName(w) + ' · 목소리 ' + (n + 1) + ' / ' + CRIES; right(''); pose = {}; draw(scene); say('귀를 기울여요!', '', true);
+  await save(admit({ game: { phase: 'ready', n, easy: true } })); await wait(1.1); if (!ok()) return;
+  $('names').classList.toggle('many', opts.length > 4); $('names').innerHTML = opts.map((x, i) => '<div><small>' + (i + 1) + '</small>' + esc(x) + '</div>').join(''); show('names', true); say('누구 목소리일까요?', '', true); draw(Object.assign({ sound: true }, scene));
+  const up = { game: { phase: 'cry', n, q, opts, easy: true, until: NET.now() + total * 1000 / FAST } }; if (owner) up['players/' + owner + '/own'] = q;
+  await save(up); if (!ok()) return; bar(total); const t0 = performance.now();
+  const here = () => inGame().filter((u) => u !== owner && (players[u].on !== false || pickOf(u, q) != null)); let k = 0, at = 0;
+  while ((performance.now() - t0) * FAST < total * 1000) {
+    const t = (performance.now() - t0) * FAST / 1000, l = here();
+    if (k < clips.length && t >= at) { SND.play(clips[k]); if (clips[k] === b.who) $('subtitle').textContent = '힌트가 나와요!'; at = t + lens[k] + .8; k++; }
+    right(l.filter((u) => pickOf(u, q) != null).length + ' / ' + l.length + '명이 골랐어요');
+    if (t > lens[0] + .3 && l.every((u) => pickOf(u, q) != null) && (l.length || k === clips.length && t >= at)) break;
+    await new Promise((r) => setTimeout(r, 60)); if (!ok()) return;
+  }
+  bar(0); await new Promise((r) => setTimeout(r, 350)); if (!ok()) return; show('names', false); right('');
+  const list = here(), lost = new Set(list.filter((u) => pickOf(u, q) !== yes)), up2 = { game: { phase: 'act', n, q, opts, easy: true, act: b.act, right: yes } };
+  for (const u of list) { const run = lost.has(u) ? 0 : (players[u].run || 0) + 1; up2['players/' + u + '/run'] = run; if (lost.has(u)) up2['players/' + u + '/hit'] = q; else reward(up2, u, run % 3 ? 2 : 3, q, run % 3 ? null : { run }); }
+  if (owner && inGame().includes(owner)) reward(up2, owner, 2, q);
+  const hit = list.length ? hurt(7 * lost.size / list.length) : '';
+  pose = { kind: 'act', act: b.act, lost }; draw({ kind: 'act', beasts: [b], act: b.act }); say(own ? name + ' 목소리였어요!' : name + '였어요!', lost.size ? list.length - lost.size + '명이 맞혔어요. ' + hit : list.length ? '모두 맞혔어요!' : ''); drawKids();
+  SND.play(b.cry); setTimeout(() => ok() && SND.sfx(lost.size ? 'splash' : 'good'), 500);
+  await save(up2); await wait(3.6); pose = {};
 }
 async function cryTurn(w, n, b, q, ok) {
   const act = b.act; testAct = act; const rate = [1, 1.15, 1.3][w], twice = n < (w ? 1 : 3), len = b.cry.length / 24000 / rate;
